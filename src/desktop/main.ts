@@ -330,6 +330,9 @@ async function launch() {
   handle('open-github', () => {
     return shell.openExternal('https://github.com/manycore-research/PopAct');
   });
+  handle('open-pro-download', () => {
+    return shell.openExternal('https://www.luxreal.com/popact');
+  });
   if (release.source === 'official') {
     const updateDirectory = join(app.getPath('userData'), 'client-updates');
     await rm(updateDirectory, { recursive: true, force: true }).catch(() => {});

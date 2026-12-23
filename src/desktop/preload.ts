@@ -87,6 +87,7 @@ const studio: import('../shared/project').StudioBridge = {
   opensStartupProject: process.argv.includes('--studio-open-project'),
   platform: process.platform,
   openGitHub: () => ipcRenderer.invoke('studio:open-github'),
+  openProDownload: () => ipcRenderer.invoke('studio:open-pro-download'),
   releaseVersion: process.argv.find(arg => arg.startsWith('--studio-release='))!.slice('--studio-release='.length),
   releaseSource: releaseSource === 'official' || releaseSource === 'source' || releaseSource === 'self-built' ? releaseSource : 'unknown',
   checkClientUpdate: () => ipcRenderer.invoke('studio:check-client-update'),

@@ -226,6 +226,7 @@ export interface StudioBridge extends MediaBridge, FrameRenderBridge, Generation
     ready(error?: string): void;
   };
   openGitHub(): Promise<void>;
+  openProDownload(): Promise<void>;
   releaseVersion: string;
   releaseSource: import('./client-update').ReleaseSource;
   checkClientUpdate(): Promise<import('./client-update').ClientUpdate>;
