@@ -37,7 +37,7 @@ export function GeneratingAssetCard({ task, onHide }: { task: GeneratingAsset; o
     finally { setRetrying(false); }
   }
 
-  return <li className="min-w-0 rounded-2xl border bg-card p-3">
+  return <li className="min-w-0 rounded-2xl border bg-card p-2.5">
     <div className="relative grid aspect-video place-items-center rounded-lg bg-muted text-muted-foreground">
       {phase === 'unconfirmed' ? <ClockIcon aria-hidden="true" /> : inactive ? <CircleAlertIcon aria-hidden="true" />
         : <Spinner aria-hidden="true" className="size-6 motion-reduce:animate-none" />}
@@ -45,9 +45,9 @@ export function GeneratingAssetCard({ task, onHide }: { task: GeneratingAsset; o
       {inactive && <Button variant="ghost" size="icon-xs" className="absolute top-2 right-2"
         aria-label={t('assets.hideTask', { name: task.name })} onClick={onHide}><XIcon /></Button>}
     </div>
-    <div className="mt-3 flex items-center justify-between gap-2 px-1">
+    <div className="mt-2 flex items-center justify-between gap-2 px-1">
       <div className="min-w-0">
-        <p className="truncate text-base font-bold">{task.name}</p>
+        <p className="truncate text-sm font-bold">{task.name}</p>
         <p role="status" className="text-xs text-muted-foreground">{t(labels[phase])}{percent && ' ' + percent}</p>
       </div>
       {retryTaskId && <Button variant="outline" size="sm" disabled={retrying} onClick={retry}>{t('assets.retryDownload')}</Button>}

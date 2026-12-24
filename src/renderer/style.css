@@ -1,4 +1,21 @@
-body { height: 100dvh; display: grid; grid-template: 40px minmax(0, 1fr) / minmax(0, 1fr); overflow: clip; }
+body {
+  --window-titlebar-height: 40px;
+  height: 100dvh;
+  display: grid;
+  grid-template: var(--window-titlebar-height) minmax(0, 1fr) / minmax(0, 1fr);
+  overflow: clip;
+}
+#window-toasts {
+  position: fixed;
+  top: calc(var(--window-titlebar-height) + 16px);
+  inset-inline: 16px;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
 #root { min-height: 0; display: grid; grid-template: minmax(0, 1fr) / auto minmax(0, 1fr); }
 #window-titlebar { display: flex; align-items: stretch; background: var(--input); user-select: none; app-region: drag; }
 /* The gallery preview covers the title bar with interactive media and its close button. */
@@ -63,7 +80,53 @@ html[data-platform="win32"] body:has(#studio-sidebar:not([data-collapsed])) .pin
 }
 .workspace-page { --page-padding-y: 32px; overflow: auto; padding: var(--page-padding-y) 32px; }
 .workspace-page.workspace-list-page { padding-top: 0; }
-.workspace-list-page > h1 { padding-top: var(--page-padding-y); }
+.workspace-page-header { padding-top: var(--page-padding-y); }
+@media (min-width: 900px) and (min-height: 640px) {
+  .workspace-page-header { position: sticky; top: 0; z-index: 20; }
+}
+/* Home dialogs and menus are rendered in portals outside the page. */
+@layer base {
+  body:has(.home-page) button:enabled:not([aria-disabled="true"], [data-disabled]) {
+    cursor: pointer;
+  }
+}
+.home-github .lucide-star {
+  color: var(--color-amber-500);
+  fill: transparent;
+}
+.home-github:is(:hover, :focus-visible) .lucide-star { fill: currentColor; }
+@media (prefers-reduced-motion: no-preference) {
+  .home-github:not([data-quiet]) .lucide-star {
+    animation: github-star-pulse 4s ease-out 600ms infinite;
+    transition: fill 180ms, scale 250ms, rotate 250ms;
+  }
+  .home-github:is(:hover, :focus-visible) .lucide-star {
+    animation: none;
+    scale: 1.18;
+    rotate: -12deg;
+  }
+}
+@keyframes github-star-pulse {
+  0%, 21.25%, 100% { transform: scale(1) rotate(0); fill: transparent; }
+  8% { transform: scale(1.28) rotate(-14deg); fill: currentColor; }
+  14.5% { transform: scale(.96) rotate(6deg); }
+}
+.home-intro::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  bottom: -1rem;
+  height: 8.5rem;
+  pointer-events: none;
+  z-index: -1;
+  background: radial-gradient(circle, #7275904f .85px, transparent 1.05px) center / 5px 5px;
+  mask-image:
+    radial-gradient(ellipse 38% 23% at 50% 78%, #000, transparent),
+    radial-gradient(ellipse 25% 31% at 50% 64%, #0006, transparent);
+}
+@media (max-width: 720px) {
+  .home-intro::after { mask-image: radial-gradient(ellipse 55% 23% at 50% 78%, #000, transparent 98%); }
+}
 .home-hero {
   overflow: hidden;
   padding: 12px 0 24px;
@@ -106,12 +169,25 @@ html[data-platform="win32"] body:has(#studio-sidebar:not([data-collapsed])) .pin
   27% { transform: translateY(-3px) scale(1.45); opacity: 1; }
   58% { transform: translateY(-1px) scale(.85); opacity: .38; }
 }
-.workspace-card-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
-@media (min-width: 780px) {
-  .workspace-card-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.workspace-card-hint {
+  display: none;
+  flex: none;
+  max-width: calc(100% - 2rem);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1rem;
+  color: var(--muted-foreground);
 }
-@media (min-width: 1080px) {
-  .workspace-card-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+li:has(> .workspace-card-action:enabled:is(:hover, :focus-visible)) .workspace-card-hint { display: block; }
+.workspace-card-grid {
+  --card-gap: 12px;
+  --card-min-width: max(204px, (100% - 3 * var(--card-gap)) / 4);
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--card-min-width)), 1fr));
+  gap: var(--card-gap);
 }
 .workspace-card-more { position: absolute; right: 12px; bottom: 12px; z-index: 1; }
 .workspace-card-info:has(.workspace-card-more) { padding-right: 44px; }

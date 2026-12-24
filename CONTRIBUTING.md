@@ -19,7 +19,9 @@ npm run build:node && node --test test/skills.test.cjs test/mcp.test.cjs
 
 ## 准备公开版本
 
-常规 `npm run package` 或平台打包命令生成「自行构建」安装包。官方发布流程须设置 `STUDIO_UPDATE_BASE_URL` 为公开版更新目录的 HTTPS 地址，并在打包命令后传入 `-- --official`，例如 `npm run package:mac:arm64 -- --official`。此模式写入官方发行标识，并为对应平台生成更新清单。
+常规 `npm run package` 或平台打包命令生成「自行构建」安装包。安装包文件名和客户端「版本信息」显示带构建时间的完整版本号，例如 `1.0.1-local.20261222.1517`。自行构建的安装包禁用自动更新。
+
+官方发布流程须设置 `STUDIO_UPDATE_BASE_URL` 为公开版更新目录的 HTTPS 地址，并在打包命令后传入 `-- --official`，例如 `npm run package:mac:arm64 -- --official`。此模式写入官方发行标识，并为对应平台生成更新清单。
 
 确定对外发布的提交、分支和标签，复核这些引用可访问的历史，特别是已删除的研发文档、测试地址及素材。仅交付源码快照时，从审定版本导出，排除本地缓存、内部构建和工作区临时文件。
 

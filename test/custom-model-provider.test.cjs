@@ -150,3 +150,16 @@ test('Ark rejects unsupported inputs before submitting and maps queued, running 
     assert.equal((await pollModel(config, 'image', { upstreamId: 'cgt-1' })).state, state);
   }
 });
+
+test('Ark 3D submits a manually entered deployment ID using the existing image protocol', async t => {
+  const config = { ...generationDefaults['火山方舟'], provider: '火山方舟', protocol: 'native', apiKey: 'fixture', model: 'ep-custom-01' };
+  const bytes = await require('sharp')({ create: { width: 320, height: 320, channels: 3, background: 'black' } }).png().toBuffer();
+  const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json({ id: 'cgt-test' }));
+  await assert.rejects(submitModel(config, text), { code: 'UNSUPPORTED_INPUT_MODE' });
+  await assert.rejects(submitModel({ ...config, model: 'invalid id' }, { ...image, bytes }), { code: 'INVALID_PROVIDER_CONFIG' });
+  await submitModel(config, { ...image, bytes });
+  assert.equal(fetch.mock.callCount(), 1);
+  const [url, options] = fetch.mock.calls[0].arguments;
+  assert.equal(url, config.endpoint + '/contents/generations/tasks');
+  assert.equal(JSON.parse(options.body).model, config.model);
+});

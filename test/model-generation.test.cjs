@@ -242,7 +242,7 @@ test('a changed selection or an uncertain provider reply never falls back or rep
   await assert.rejects(service.quote({ mode: 'text', prompt: 'chair' }), { code: 'UNSUPPORTED_PROVIDER' });
 });
 
-test('parallel skills with separate API configurations submit to their own endpoints and keys', async t => {
+test('parallel skills with explicit API selections submit to their own endpoints and keys', async t => {
   const fixture = await setup(t);
   const meshy = { ...fixture.original, profileId: 'my-meshy', profileName: 'Meshy', provider: 'Meshy',
     model: 'meshy-7.1', endpoint: 'https://meshy.example/v1/responses', apiKey: 'mesh-key' };
@@ -255,7 +255,7 @@ test('parallel skills with separate API configurations submit to their own endpo
   });
   const input = { mode: 'text', prompt: 'table' };
   const [a, b] = await Promise.all(['tripo', 'meshy'].map(provider => service.start(input,
-    { requestId: provider, skill: { name: provider + '-builder' } }, async () => ({ prefer: { provider } }))));
+    { requestId: provider, target: { provider }, skill: { name: provider + '-builder' } }, async () => ({ prefer: { provider } }))));
   assert.equal(a.task.profileId, fixture.original.profileId);
   assert.equal(b.task.profileId, meshy.profileId);
   assert.deepEqual(calls, new Map([
@@ -275,7 +275,7 @@ test('two skills route concurrently to different gateway models and direct submi
     throw new Error('response lost');
   });
   const input = { mode: 'text', prompt: 'chair' };
-  const options = { requestId: 'direct-a', skill: { name: 'skill-a' } };
+  const options = { requestId: 'direct-a', target: { model: 'model-a' }, skill: { name: 'skill-a' } };
   const service = fixture.reopen();
   const preferA = async () => ({ prefer: { model: 'model-a' } });
   const preferB = async () => ({ prefer: { model: 'model-b' } });
@@ -283,7 +283,7 @@ test('two skills route concurrently to different gateway models and direct submi
   assert.deepEqual(optionsList.at(-1), { profileId: original.profileId, name: 'Personal', provider: 'custom',
     model: 'image-only', modes: ['image'], billing: 'provider' });
   const [a, b, retry] = await Promise.all([service.start(input, options, preferA),
-    service.start(input, { requestId: 'direct-b', skill: { name: 'skill-b' } }, preferB), service.start(input, options, preferA)]);
+    service.start(input, { requestId: 'direct-b', target: { model: 'model-b' }, skill: { name: 'skill-b' } }, preferB), service.start(input, options, preferA)]);
   assert.equal(a.status, 'submitted');
   assert.equal(a.task.model, 'model-a');
   assert.equal(b.task.model, 'model-b');
@@ -543,7 +543,8 @@ for (const [family, resultOwner] of [
   const target = { provider: 'fal', profileId: 'fal' };
   for (const input of [{ mode: 'text', prompt: 'bronze lamp' }, { mode: 'image', expectedProvider: 'fal', imageAttachment: image }]) {
     const requestId = 'fal-' + input.mode;
-    const started = await service.start(input, { requestId, target, targetProjectId: 'intended-project' }, async () => undefined);
+    const explicit = family === 'meshy/v7.1' ? target : { ...target, model: family + '/' + input.mode + '-to-3d' };
+    const started = await service.start(input, { requestId, target: explicit, targetProjectId: 'intended-project' }, async () => undefined);
     assert.equal(started.status, 'submitted');
     let result;
     for (let i = 0; i < 200; i++) {
@@ -622,4 +623,35 @@ test('Ark chat attachment restores a zipped GLB by retrying delivery on the orig
   assert.equal(replay.task.taskId, task.taskId);
   assert.equal(submissions, 1);
   assert.equal(downloads, 2);
+});
+
+test('3D uses the saved model before skill preferences and asks when its input is incompatible', async t => {
+  const fixture = await setup(t);
+  const service = fixture.reopen();
+  const input = { mode: 'text', prompt: 'lamp' };
+  const alternate = { ...fixture.original, profileId: 'alternate', model: 'alternate-model' };
+  const routing = { skill: { prefer: { profileId: alternate.profileId } } };
+  fixture.select(fixture.original, alternate);
+  assert.equal((await service.quote(input, routing)).model, fixture.original.model);
+  fixture.select({ ...fixture.original, inputSupport: 'image' }, alternate);
+  await assert.rejects(service.quote(input, routing), { code: 'UNSUPPORTED_INPUT_MODE' });
+  await assert.rejects(service.quote(input, { maxCredits: 0 }), { code: 'BUDGET_UNAVAILABLE' });
+  assert.equal((await service.quote(input, { target: { profileId: alternate.profileId } })).model, alternate.model);
+});
+
+test('the planner asks before using another provider if the default was filtered out', async t => {
+  const fixture = await setup(t);
+  fixture.select({ ...fixture.original, hasKey: false }, { ...fixture.original, profileId: 'alternate' });
+  const apis = await fixture.reopen().listApis();
+  assert.equal(apis.length, 1);
+  assert.equal(apis[0].default, undefined);
+  const plan = (options, ...args) => JSON.parse(require('node:child_process').execFileSync(
+    process.platform === 'win32' ? 'python' : 'python3', ['-B', '-c',
+      'import sys,json; from plan_generation import plan_generation; print(json.dumps(plan_generation([{}],json.load(sys.stdin),*sys.argv[1:])))',
+      ...args], { cwd: join(__dirname, '../src/skills/studio-scene-build/blender/scripts'), input: JSON.stringify(options) }
+  ))[0];
+  assert.equal(plan(apis).route, 'ask');
+  assert.equal(plan(apis, 'alternate').target.profileId, 'alternate');
+  assert.equal(plan([{ ...apis[0], default: true }]).route, 'studio');
+  assert.equal(plan([]).route, 'local');
 });

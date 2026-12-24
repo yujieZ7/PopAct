@@ -32,7 +32,8 @@ async function main() {
   let release;
   try {
     execFileSync(process.execPath, [process.env.npm_execpath, 'run', 'build'], {
-      stdio: 'inherit', env: { ...process.env, STUDIO_PACKAGE_CHANNEL: 'prod', STUDIO_PACKAGE_BUILD_DIR: buildDir }
+      stdio: 'inherit', env: { ...process.env, STUDIO_PACKAGE_CHANNEL: 'prod',
+        STUDIO_PACKAGE_BUILD_DIR: buildDir, STUDIO_PACKAGE_SOURCE: distribution.source }
     });
     const manifest = join(buildDir, 'node/desktop/release.json');
     release = { ...require(manifest), ...distribution };

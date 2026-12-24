@@ -171,6 +171,18 @@ const claudeServers = z.object({
   mcpServers: z.record(z.string(), z.unknown()).optional()
 });
 
+export async function registeredAgent(agent: DesktopAgent, home: string, connection: CodexConfiguration['connection'], env = process.env) {
+  const path = agent === 'WorkBuddy' ? join(desktopAgentConfigDir(agent, home, env), 'mcp.json')
+    : resolve(env.CLAUDE_CONFIG_DIR?.trim() || home, '.claude.json');
+  const raw = await readOptional(path);
+  if (!raw) return false;
+  const current = workBuddyMcpSchema.parse(JSON.parse(raw.replace(/^\uFEFF/, ''))).mcpServers?.popact;
+  return !!current && current.disabled !== true && current.enabled !== false &&
+    current.command === connection.command && isDeepStrictEqual(current.args, connection.args) &&
+    current.env?.STUDIO_USER_DATA === connection.env.STUDIO_USER_DATA &&
+    Object.entries(connection.env).every(([key, value]) => current.env?.[key] === value);
+}
+
 export async function configureClaudeConnection(home: string, connection: CodexConfiguration['connection'], env = process.env) {
   const path = resolve(env.CLAUDE_CONFIG_DIR?.trim() || home, '.claude.json');
   await updateSettingsFile(path, text => {

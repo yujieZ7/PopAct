@@ -1,16 +1,30 @@
 import { XIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { cn } from '@/lib/utils';
 import { useLanguage } from '../../language';
 import { ViewportTooltip } from '../../viewport-controls/viewport-tooltip';
 import { Button } from './button';
 
-export function Toast({ children, onClose, className, role = 'status' }: {
+interface ToastProps {
   children: ReactNode;
   onClose: () => void;
   className?: string;
   role?: 'status' | 'alert';
-}) {
+}
+
+// Keep one stack across page changes and renderer hot updates.
+const windowToasts = document.getElementById('window-toasts') ?? document.createElement('div');
+if (!windowToasts.isConnected) {
+  windowToasts.id = 'window-toasts';
+  document.body.append(windowToasts);
+}
+
+export function WindowToast(props: ToastProps) {
+  return createPortal(<Toast {...props} />, windowToasts);
+}
+
+export function Toast({ children, onClose, className, role = 'status' }: ToastProps) {
   const { t } = useLanguage();
   const closeLabel = t('common.close');
   return <div data-slot="toast" className={cn(

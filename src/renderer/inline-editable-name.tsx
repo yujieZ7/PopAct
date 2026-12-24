@@ -21,7 +21,7 @@ export function InlineEditableName({ name, title = name, initialName = name, dis
   const trigger = useRef<HTMLButtonElement>(null);
   const restoreFocus = useRef(false);
   const card = placement === 'card';
-  const nameStyle = card ? 'border-x-0 text-base font-bold' : 'font-heading font-semibold';
+  const nameStyle = card ? 'border-x-0 text-sm font-bold' : 'font-heading font-semibold';
 
   useLayoutEffect(() => {
     if (draft === undefined && !saving && restoreFocus.current) {
@@ -59,7 +59,7 @@ export function InlineEditableName({ name, title = name, initialName = name, dis
         setDraft(initialName);
       }}
     >
-      <span className={wrap ? 'min-w-0 text-left wrap-break-word' : 'truncate'}>{name}</span>
+      <span className={wrap ? 'line-clamp-2 min-w-0 text-left wrap-break-word' : 'truncate'}>{name}</span>
     </Button> : <Input
       autoFocus
       type="text"

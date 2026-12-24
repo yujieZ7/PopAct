@@ -1,15 +1,17 @@
 import { safeStorage } from 'electron';
+import { listNativeGenerationModels } from './native-model-catalog';
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { z } from 'zod';
 import { addedModels, enabledGenerationIds, generationDefaults, generationProviders, isConfigurableProvider, isConfigurableGenerationProfile, normalizeGenerationEndpoint,
-  type GenerationAccess, type GenerationProfile, type GenerationProfileSettings, type GenerationSource } from '../shared/generation-profiles';
+  type ConfigurableGenerationProvider, type GenerationAccess, type GenerationProfile, type GenerationProfileSettings, type GenerationSource } from '../shared/generation-profiles';
 
 const provider = z.enum(generationProviders);
 const metadata = z.object({
   id: z.string().min(1).max(160), provider, name: z.string().max(200), vendor: z.string().max(200),
   endpoint: z.string().max(2048), model: z.string().max(256), models: z.array(z.string().trim().min(1).max(256)).optional(),
+  disabledModels: z.array(z.string().min(1).max(256)).max(5000).optional(),
   modelInputs: z.record(z.string(), z.enum(['both', 'text', 'image'])).optional(),
   modelOutputs: z.record(z.string(), z.enum(['3d', 'other'])).optional(),
   revision: z.number().int().positive().optional()
@@ -44,10 +46,15 @@ function suppliedKey(key?: string) {
 }
 
 function editorProfile({ key, ...profile }: ProfileRevision): GenerationProfile {
-  const defaults = !key && !profile.endpoint && !profile.model && profile.models === undefined && isConfigurableProvider(profile.provider)
-    ? generationDefaults[profile.provider] : undefined;
+  // Earlier installs seeded one untouched profile per provider, without a model selection.
+  if (!key && profile.models === undefined && isConfigurableProvider(profile.provider)) {
+    const defaults = generationDefaults[profile.provider];
+    if (!profile.endpoint && !profile.model) profile.endpoint = defaults.endpoint;
+    if (profile.id === profile.provider && profile.revision === 1 && profile.model === defaults.model &&
+        profile.endpoint === defaults.endpoint && profile.name === profile.provider) profile.model = '';
+  }
   const ordered = profile.models ? { models: addedModels(profile) } : undefined;
-  return { ...profile, ...defaults, ...ordered, hasKey: !!key };
+  return { ...profile, ...ordered, hasKey: !!key };
 }
 
 // Keep inactive revisions and their encrypted credentials available to accepted tasks.
@@ -155,6 +162,18 @@ export class GenerationProfiles {
     });
   }
   settings() { return this.run(async () => view(await this.load())); }
+
+  async listModels(provider: ConfigurableGenerationProvider, profileId?: string, key?: string) {
+    if (provider !== '火山方舟') return listNativeGenerationModels(provider);
+    const apiKey = suppliedKey(key) ?? await this.run(async () => {
+      const profile = profileId && current(await this.load(), profileId);
+      if (!profile || profile.provider !== provider || !isConfigurableGenerationProfile(profile))
+        throw new Error('API_KEY_REQUIRED');
+      return this.decrypt(profile);
+    });
+    return listNativeGenerationModels(provider, apiKey);
+  }
+
   isEnabled(id: string | null, binding?: Pick<GenerationProfile, 'provider' | 'endpoint' | 'revision'>) {
     return this.run(async () => {
       const state = await this.load();
@@ -174,7 +193,7 @@ export class GenerationProfiles {
       for (const id of ordered) {
         const p = current(state, id);
         if (!p) throw new Error('GENERATION_PROFILE_MISSING');
-        for (const model of addedModels(p)) result.push({ kind: 'custom', profileId: id, profileName: p.name, revision: p.revision,
+        for (const model of addedModels(p).filter(id => !p.disabledModels?.includes(id))) result.push({ kind: 'custom', profileId: id, profileName: p.name, revision: p.revision,
           provider: p.provider, endpoint: p.endpoint, model, hasKey: !!p.key, inputSupport: p.modelInputs?.[model] ?? 'both' });
       }
       return result;
@@ -238,6 +257,10 @@ export class GenerationProfiles {
     // An explicit empty model list distinguishes a saved draft from a legacy preset.
     if (allowIncomplete && !p.model) p.models = [];
     const models = addedModels(p);
+    if (p.disabledModels) {
+      p.disabledModels = p.disabledModels.filter(id => models.includes(id));
+      if (!allowIncomplete && !models.some(id => !p.disabledModels?.includes(id))) throw new Error('INVALID_PROFILE');
+    }
     if (p.modelOutputs || (p.modelInputs && Object.keys(p.modelInputs).some(id => !models.includes(id))))
       throw new Error('INVALID_PROFILE');
     const previous = current(state, p.id);
@@ -245,7 +268,8 @@ export class GenerationProfiles {
     const next = access === undefined && previous ? state : withAccess(state, p.id, access ?? 'enabled');
     const sameBinding = !!previous && previous.provider === p.provider && previous.endpoint === p.endpoint;
     const supplied = suppliedKey(apiKey);
-    const sameModels = previous && JSON.stringify(addedModels(previous)) === JSON.stringify(models);
+    const sameModels = previous && JSON.stringify(addedModels(previous)) === JSON.stringify(models) &&
+      JSON.stringify(previous.disabledModels ?? []) === JSON.stringify(p.disabledModels ?? []);
     const sameFields = previous?.name === p.name && previous.vendor === p.vendor && previous.model === p.model;
     const sameInputs = JSON.stringify(previous?.modelInputs) === JSON.stringify(p.modelInputs);
     if (sameBinding && sameFields && sameModels && sameInputs && (previous?.key || allowIncomplete) && !supplied) return next;

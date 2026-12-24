@@ -3,7 +3,6 @@ import { join } from 'node:path';
 import { writeAtomicText } from '../runtime/project-library';
 import { importProjectPackage } from '../runtime/project-package';
 
-// Install the radio last so it appears first in the recent-first project list.
 const examples = ['game-controller', 'retro-radio'];
 
 async function exists(path: string) {
@@ -16,7 +15,10 @@ async function exists(path: string) {
   }
 }
 
-export async function installExampleProjects(directory: string) {
+export async function installExampleProjects(directory: string, locale = 'en') {
+  // This is part of the initial editable name. Never reapply it to an existing project.
+  const labels: Record<string, string> = { zh: '示例项目', en: 'Sample', es: 'Ejemplo', ja: 'サンプル', ko: '예제' };
+  const label = labels[locale.split('-')[0]] ?? labels.en;
   const receipts = join(directory, '.built-in-examples');
   await mkdir(receipts, { recursive: true });
   for (const example of examples) {
@@ -27,7 +29,7 @@ export async function installExampleProjects(directory: string) {
       // The fixed ID covers a restart between saving the project and saving the receipt.
       if (!(await exists(join(directory, projectId + '.json')))) {
         const source = join(__dirname, 'example-projects', example + '.o3studio');
-        await importProjectPackage(source, directory, projectId);
+        await importProjectPackage(source, directory, projectId, label + ' · ');
       }
       await writeAtomicText(receipt, '');
     } catch (error) {

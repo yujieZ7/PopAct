@@ -170,3 +170,52 @@ test('Tripo and Meshy can save and enable a OneAPI v1 base URL', async t => {
     assert.equal(generationProtocol(saved.endpoint, saved.provider), 'responses');
   }
 });
+
+test('3D model switches persist independently of provider access and the selected default', async t => {
+  const { store, open } = await setup(t);
+  await store.initialize({ profiles: [], defaultId: null });
+  const other = 'fal-ai/trellis';
+  const profile = { ...fal, models: [other, fal.model], disabledModels: [fal.model] };
+  await store.saveAll({ profiles: [{ profile, key: 'key', access: 'default' }] });
+  const restored = open();
+  assert.deepEqual((await restored.candidates()).map(source => source.model ?? source.kind), [other]);
+  const [saved] = (await restored.settings()).profiles;
+  await restored.save({ ...saved, disabledModels: [] }, undefined, 'default');
+  assert.deepEqual((await open().candidates()).map(source => source.model ?? source.kind), [other, fal.model]);
+});
+
+test('untouched 3D defaults are empty, but explicitly selected models survive', async t => {
+  const { store } = await setup(t);
+  const { generationDefaults, configurableGenerationProviders, addedModels } = require('../dist/node/shared/generation-profiles');
+  const profiles = configurableGenerationProviders.map(provider => ({
+    id: provider, provider, name: provider, vendor: provider, ...generationDefaults[provider]
+  }));
+  const selected = { ...profiles[0], id: 'saved', models: [profiles[0].model] };
+  const result = await store.initialize({ defaultId: null, profiles: [...profiles, selected] });
+  for (const profile of result.profiles) assert.deepEqual(addedModels(profile), profile.id === 'saved' ? selected.models : []);
+});
+
+test('Ark 3D uses only bound or supplied credentials and the catalog must include the supported model', async t => {
+  const { store } = await setup(t);
+  const provider = '火山方舟';
+  const { endpoint, model } = require('../dist/node/shared/generation-profiles').generationDefaults[provider];
+  await store.initialize({ profiles: [], defaultId: null });
+  await store.save(fal, 'unrelated', 'disabled');
+  let data = [{ id: 'image-model' }];
+  const request = t.mock.method(globalThis, 'fetch', async () => Response.json({ data }));
+  await assert.rejects(store.listModels(provider, fal.id), /API_KEY_REQUIRED/);
+  await assert.rejects(store.listModels(provider, 'empty'), /API_KEY_REQUIRED/);
+  assert.equal(request.mock.callCount(), 0);
+  const profile = { id: 'ark', provider, endpoint, name: provider, vendor: provider, model: '', models: [] };
+  await store.saveAll({ profiles: [{ profile, key: 'stored', access: 'disabled' }] });
+  assert.deepEqual(await store.listModels(provider, 'ark'), []);
+  assert.equal(request.mock.calls[0].arguments[0], endpoint + '/models');
+  assert.equal(request.mock.calls[0].arguments[1].headers.Authorization, 'Bearer stored');
+  data.push({ id: model, modalities: { input_modalities: ['image', 'text'] } });
+  assert.deepEqual(await store.listModels(provider, 'ark', 'replacement'), [
+    { id: model, output: '3d', input: 'image', inputs: ['text', 'image'] }
+  ]);
+  assert.equal(request.mock.calls[1].arguments[1].headers.Authorization, 'Bearer replacement');
+  await store.listModels(provider, 'ark');
+  assert.equal(request.mock.calls[2].arguments[1].headers.Authorization, 'Bearer stored');
+});

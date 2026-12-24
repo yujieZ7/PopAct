@@ -27,7 +27,7 @@ export function ProjectCover({ projectId }: { projectId: string }) {
     return () => { mounted = false; observer.disconnect(); };
   }, [projectId]);
 
-  return <div ref={host} aria-hidden="true" className="grid aspect-video place-items-center overflow-hidden rounded-lg bg-muted text-muted-foreground">
-    {image ? <img className="size-full object-contain" src={image} loading="lazy" decoding="async" alt="" /> : <BoxIcon />}
+  return <div ref={host} aria-hidden="true" className="relative grid aspect-video place-items-center overflow-hidden rounded-lg bg-muted text-muted-foreground">
+    {image ? <img className="absolute inset-0 size-full object-cover object-center" src={image} loading="lazy" decoding="async" alt="" /> : <BoxIcon />}
   </div>;
 }

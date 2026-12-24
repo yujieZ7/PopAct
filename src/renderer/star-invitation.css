@@ -1,0 +1,98 @@
+.star-demo {
+  font: 600 12px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+.star-demo-frame { fill: #f6f8fa; }
+.star-demo-icon {
+  color: #eac54f;
+  fill: currentColor;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.star-demo-icon svg { fill: inherit; }
+.star-demo-plus {
+  fill: #d48b00;
+  font-size: 14px;
+  font-weight: 750;
+  opacity: 0;
+}
+.star-demo-before, .star-demo-pointer { opacity: 0; }
+.star-demo-pointer { filter: drop-shadow(0 1px 1px #20202030); }
+@media (prefers-reduced-motion: no-preference) {
+  /* One shared timeline keeps the press, label, star and +1 in sync. */
+  .star-demo, .star-demo * {
+    animation-duration: 4.6s;
+    animation-iteration-count: infinite;
+    animation-timing-function: ease-in-out;
+  }
+  .star-demo { animation-name: demo-replay; }
+  .star-demo-button { animation-name: demo-center; }
+  .star-demo-frame { animation-name: demo-press; }
+  .star-demo-end { animation-name: demo-expand; }
+  .star-demo-icon { animation-name: demo-star; }
+  .star-demo-plus { animation-name: demo-plus; }
+  .star-demo-before { animation-name: demo-before; }
+  .star-demo-after { animation-name: demo-after; }
+  .star-demo-pointer { animation-name: demo-pointer; }
+  .star-demo-arrow { animation-name: demo-arrow; }
+  .star-demo-hand { animation-name: demo-hand; }
+}
+@keyframes demo-replay {
+  0%, 92% { opacity: 1; }
+  97%, 100% { opacity: 0; }
+}
+@keyframes demo-pointer {
+  0%, 6% { opacity: 0; transform: translate(75px, 12px); }
+  11% { opacity: 1; }
+  19% { transform: translate(33px, 9px); }
+  27%, 31% { transform: translate(0, 0); }
+  34% { transform: translate(0, 1px) scale(.86); }
+  37%, 49% { transform: translate(0, 0); }
+  57% { opacity: 1; transform: translate(29px, 11px); }
+  66%, 100% { opacity: 0; transform: translate(74px, 13px); }
+}
+@keyframes demo-arrow {
+  0%, 18.9%, 57%, 100% { opacity: 1; }
+  19%, 56.9% { opacity: 0; }
+}
+@keyframes demo-hand {
+  0%, 18.9%, 57%, 100% { opacity: 0; }
+  19%, 56.9% { opacity: 1; }
+}
+@keyframes demo-press {
+  0%, 18% { fill: #f6f8fa; }
+  21%, 31%, 37%, 56% { fill: #eff2f5; }
+  33%, 35% { fill: #dce2e8; }
+  0%, 36% { width: 87px; }
+  39%, 100% { width: 106px; }
+  60%, 100% { fill: #f6f8fa; }
+}
+@keyframes demo-center {
+  0%, 36% { transform: translateX(9.5px); }
+  39%, 100% { transform: translateX(0); }
+}
+@keyframes demo-expand {
+  0%, 36% { transform: translateX(-19px); }
+  39%, 100% { transform: translateX(0); }
+}
+@keyframes demo-before {
+  0%, 36% { opacity: 1; }
+  37%, 100% { opacity: 0; }
+}
+@keyframes demo-after {
+  0%, 37% { opacity: 0; }
+  39%, 100% { opacity: 1; }
+}
+@keyframes demo-star {
+  0%, 35% { color: #59636e; fill: transparent; transform: scale(1); }
+  36% { transform: scale(.82); }
+  38%, 100% { color: #eac54f; fill: #eac54f; }
+  40% { transform: scale(1.24) rotate(-9deg); }
+  45%, 100% { transform: scale(1) rotate(0); }
+}
+@keyframes demo-plus {
+  0%, 37% { opacity: 0; transform: translateY(6px) scale(.65); }
+  42% { opacity: 1; transform: translateY(-1px) scale(1.12); }
+  46% { transform: translateY(-3px) scale(1); }
+  55% { opacity: 1; transform: translateY(-5px); }
+  65%, 100% { opacity: 0; transform: translateY(-10px); }
+}

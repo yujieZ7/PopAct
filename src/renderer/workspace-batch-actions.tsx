@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import { CheckIcon, ListChecksIcon, Trash2Icon } from 'lucide-react';
 import { Button } from './components/ui/button';
 import { useLanguage } from './language';
+import { ViewportTooltip } from './viewport-controls/viewport-tooltip';
 
 export function useCardSelection() {
   const [selectedIds, setSelectedIds] = useState<Set<string> | null>(null);
@@ -23,13 +24,14 @@ export function CardSelectionMark({ selected }: { selected: boolean }) {
     </span>;
 }
 
-export function WorkspaceBatchActions({ selection, visibleIds, selectedCount, countLabel, disabled, hasItems, onDelete }: {
+export function WorkspaceBatchActions({ selection, visibleIds, selectedCount, countLabel, disabled, hasItems, onDelete, variant = 'outline' }: {
   selection: ReturnType<typeof useCardSelection>;
   visibleIds: string[];
   selectedCount: number;
   countLabel: string;
   disabled: boolean;
   hasItems: boolean;
+  variant?: 'outline' | 'ghost';
   onDelete: (trigger: HTMLButtonElement) => void;
 }) {
   const { t } = useLanguage();
@@ -46,6 +48,7 @@ export function WorkspaceBatchActions({ selection, visibleIds, selectedCount, co
     setSelectedIds(next);
   }
 
+  const selectionLabel = t(selectedIds ? 'projects.exitSelection' : 'projects.batchActions');
   return <>
     {selectedIds && !disabled && <>
       <label className="flex shrink-0 items-center gap-2 text-sm">
@@ -59,9 +62,12 @@ export function WorkspaceBatchActions({ selection, visibleIds, selectedCount, co
         <Trash2Icon />{t('projects.deleteSelected')}
       </Button>
     </>}
-    <Button variant="outline" aria-pressed={selectedIds !== null}
-      disabled={disabled || (!selectedIds && !hasItems)} onClick={() => setSelectedIds(selectedIds ? null : new Set<string>())}>
-      <ListChecksIcon />{t(selectedIds ? 'projects.exitSelection' : 'projects.batchActions')}
-    </Button>
+    <ViewportTooltip label={selectionLabel}>
+      <Button variant={variant} className={variant === 'ghost' ? 'text-muted-foreground' : undefined}
+        size="icon" aria-label={selectionLabel} aria-pressed={selectedIds !== null}
+        disabled={disabled || (!selectedIds && !hasItems)} onClick={() => setSelectedIds(selectedIds ? null : new Set<string>())}>
+        <ListChecksIcon />
+      </Button>
+    </ViewportTooltip>
   </>;
 }

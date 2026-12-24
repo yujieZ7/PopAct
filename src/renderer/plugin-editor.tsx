@@ -1,8 +1,9 @@
-import { useId, useRef, useState, type FormEvent, type RefObject } from 'react';
-import { Tabs } from '@base-ui/react/tabs';
+import { ViewportTooltip } from './viewport-controls/viewport-tooltip';
+import { useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { EyeIcon, EyeOffIcon, KeyRoundIcon, LinkIcon } from 'lucide-react';
+import { ModelAccess, type ModelControls } from './model-access';
 import { Button } from './components/ui/button';
-import { ApiConfigDialog, type ApiSource } from './api-config-dialog';
+import { ApiConfigPanel, type EditorStatus, type ApiSource, type DefaultModel } from './api-config-dialog';
 import { Input } from './components/ui/input';
 import { Label } from './components/ui/label';
 import { Select } from './components/ui/select';
@@ -16,10 +17,9 @@ import { addedModels, enabledGenerationIds, configurableGenerationProviders, isC
   type GenerationAccess, type GenerationProfileBatch, type ConfigurableGenerationProvider } from '../shared/generation-profiles';
 
 interface EditorProps {
-  open: boolean;
   capability: (typeof publicServices)[number];
   settings: PluginSettings;
-  finalFocus: RefObject<HTMLButtonElement | null>;
+  onStatusChange: (status: EditorStatus) => void;
   onClose: () => void;
   onSave: (batch: GenerationProfileBatch) => Promise<boolean>;
 }
@@ -32,7 +32,7 @@ export function SkillAccess({ enabled, label, onChange }: {
   const { t } = useLanguage();
   return <div className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
     <span>{t(enabled ? 'api.skillsEnabled' : 'api.skillsDisabled')}</span>
-    <Switch checked={enabled} onCheckedChange={onChange} aria-label={label ?? t('api.skillAccess')} />
+    <Switch checked={enabled} onCheckedChange={onChange} aria-label={label ?? t('api.skillAccess')} className="cursor-pointer" />
   </div>;
 }
 
@@ -41,10 +41,9 @@ function initialAccess(settings: PluginSettings, id: string): GenerationAccess {
   return 'disabled';
 }
 
-type ConfigTab = 'connection' | 'models';
 type NativeProfile = Profile & { provider: ConfigurableGenerationProvider };
 interface Draft { profile: NativeProfile; access: GenerationAccess; key?: string; dirty?: boolean }
-interface ProfileIssue { tab: ConfigTab; message: Message; field?: 'plugin-name' | 'plugin-endpoint' | 'plugin-key' }
+interface ProfileIssue { message: Message; field?: 'plugin-name' | 'plugin-endpoint' | 'plugin-key' }
 function hasSavedKey(settings: PluginSettings, profile: NativeProfile) {
   const saved = settings.profiles.find(item => item.id === profile.id);
   return !!saved?.hasKey && saved.provider === profile.provider && saved.endpoint === profile.endpoint;
@@ -52,17 +51,17 @@ function hasSavedKey(settings: PluginSettings, profile: NativeProfile) {
 
 function validateProfile(settings: PluginSettings, item: Draft, requireComplete: boolean): ProfileIssue | undefined {
   const { profile, key } = item;
-  if (requireComplete && !profile.name.trim()) return { tab: 'connection', message: 'api.requireDisplayName', field: 'plugin-name' };
+  if (requireComplete && !profile.name.trim()) return { message: 'api.requireDisplayName', field: 'plugin-name' };
   if (!isConfigurableGenerationProfile(profile)) {
-    return { tab: 'connection', message: 'api.invalidEndpoint', field: 'plugin-endpoint' };
+    return { message: 'api.invalidEndpoint', field: 'plugin-endpoint' };
   }
   if (requireComplete && !hasSavedKey(settings, profile) && !key?.trim()) {
-    return { tab: 'connection', message: 'api.requireKey', field: 'plugin-key' };
+    return { message: 'api.requireKey', field: 'plugin-key' };
   }
-  if (requireComplete && !profile.model.trim()) return { tab: 'models', message: 'api.requireModel' };
+  if (requireComplete && !profile.model.trim()) return { message: 'api.requireModel' };
 }
 
-export function PluginEditor({ open, capability, settings, finalFocus, onClose, onSave }: EditorProps) {
+export function PluginEditor({ capability, settings, onStatusChange, onClose, onSave }: EditorProps) {
   const { t } = useLanguage();
   const formId = useId();
   const form = useRef<HTMLFormElement>(null);
@@ -72,20 +71,33 @@ export function PluginEditor({ open, capability, settings, finalFocus, onClose, 
     const provider = configurableGenerationProviders[0];
     return [{ profile: { ...blankProfile(provider), provider, id: crypto.randomUUID(), name: provider }, access: 'disabled' }];
   });
-  const [activeId, setActiveId] = useState(() => drafts[0].profile.id);
+  const [activeId, setActiveId] = useState(() => (drafts.find(item => item.access === 'default') ?? drafts[0]).profile.id);
   const lastProfile = useRef(new Map<ConfigurableGenerationProvider, string>());
-  const [tab, setTab] = useState<ConfigTab>('connection');
+  const catalogButton = useRef<HTMLButtonElement>(null);
   const [showKey, setShowKey] = useState(false);
   const [error, setError] = useState<Message | null>(null);
   const [profileIssue, setProfileIssue] = useState<ProfileIssue>();
   const [saving, setSaving] = useState(false);
+  const dirty = drafts.some(item => item.dirty);
+  useLayoutEffect(() => { onStatusChange({ dirty, saving }); }, [dirty, saving, onStatusChange]);
   const selected = drafts.find(item => item.profile.id === activeId)!;
   const draft = selected.profile;
   const apiKey = selected?.key ?? '';
   const source = draft.provider;
   const available = drafts.filter(item => item.profile.provider === source);
   const enabledSources = new Set<ApiSource>(drafts.filter(item => item.access !== 'disabled').map(item => item.profile.provider));
-  const modelCount = addedModels(draft).length;
+  const chosen = drafts.find(item => item.access === 'default')?.profile;
+  const defaultModels: DefaultModel<ConfigurableGenerationProvider>[] = [];
+  for (const { profile, access } of drafts) {
+    if (access === 'disabled') continue;
+    const disabled = new Set(profile.disabledModels);
+    for (const model of addedModels(profile)) {
+      if (!disabled.has(model)) defaultModels.push({
+        source: profile.provider, model, profileId: profile.id, profileName: profile.name.trim()
+      });
+    }
+  }
+  const selection = defaultModels.find(item => item.profileId === chosen?.id && item.model === chosen?.model);
   const hasBoundKey = hasSavedKey(settings, draft);
   const nameInvalid = profileIssue?.field === 'plugin-name';
   const endpointInvalid = profileIssue?.field === 'plugin-endpoint';
@@ -97,13 +109,17 @@ export function PluginEditor({ open, capability, settings, finalFocus, onClose, 
   }
   function selectProfile(profile: NativeProfile) {
     lastProfile.current.set(profile.provider, profile.id);
-    setShowKey(false); clearFeedback(); setTab('connection'); setActiveId(profile.id);
+    setShowKey(false);
+    clearFeedback();
+    setActiveId(profile.id);
   }
   function selectSource(next: ApiSource) {
     if (next === source) return;
     lastProfile.current.set(draft.provider, draft.id);
     const lastId = lastProfile.current.get(next);
-    const profile = drafts.find(item => item.profile.id === lastId)?.profile ?? drafts.find(item => item.profile.provider === next)?.profile;
+    const profile = drafts.find(item => item.profile.id === lastId)?.profile ??
+      drafts.find(item => item.profile.provider === next && item.access === 'default')?.profile ??
+      drafts.find(item => item.profile.provider === next)?.profile;
     if (profile) {
       selectProfile(profile);
       return;
@@ -133,16 +149,46 @@ export function PluginEditor({ open, capability, settings, finalFocus, onClose, 
         return;
       }
     }
-    const previouslyDefault = initialAccess(settings, activeId) === 'default';
-    const access = enabled ? (previouslyDefault ? 'default' : 'enabled') : 'disabled';
+    if (enabled && !enabledSources.size) {
+      chooseDefault(draft.model);
+      return;
+    }
+    const access = enabled ? 'enabled' : 'disabled';
     setDrafts(items => items.map(item => item.profile.id === activeId ? { ...item, access, dirty: true } : item));
   }
+  function chooseDefault(id: string, profileId = activeId) {
+    clearFeedback();
+    setDrafts(items => items.map(item => {
+      if (item.profile.id === profileId) {
+        const models = [id, ...addedModels(item.profile).filter(model => model !== id)];
+        return { ...item, profile: { ...item.profile, models, model: id }, access: 'default', dirty: true };
+      }
+      return item.access === 'default' ? { ...item, access: 'enabled', dirty: true } : item;
+    }));
+  }
+  function updateModels(models: string[], modelInputs: Profile['modelInputs']) {
+    clearFeedback();
+    const model = models.includes(draft.model) ? draft.model : models[0] ?? '';
+    const ordered = model ? [model, ...models.filter(id => id !== model)] : [];
+    setDrafts(items => items.map(item => {
+      if (item.profile.id !== activeId) return item;
+      const access = !models.length ? 'disabled' : item.access === 'default' && model !== draft.model ? 'enabled' : item.access;
+      return { ...item, dirty: true, access, profile: {
+        ...item.profile, model, models: ordered, modelInputs, disabledModels: []
+      } };
+    }));
+  }
+  const controls: ModelControls = {
+    active: selected.access !== 'disabled',
+    selected: selected.access === 'default' ? selected.profile.model : undefined,
+    onDefault: chooseDefault
+  };
   function showIssue(issue: ProfileIssue) {
-    setTab(issue.tab);
     setProfileIssue(issue);
-    if (issue.field) {
-      requestAnimationFrame(() => form.current?.querySelector<HTMLInputElement>('#' + issue.field)?.focus());
-    }
+    requestAnimationFrame(() => {
+      if (issue.field) form.current?.querySelector<HTMLInputElement>('#' + issue.field)?.focus();
+      else catalogButton.current?.focus();
+    });
   }
   function issueMessage(field?: ProfileIssue['field']) {
     if (!profileIssue || profileIssue.field !== field) return null;
@@ -152,7 +198,7 @@ export function PluginEditor({ open, capability, settings, finalFocus, onClose, 
   }
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (saving) return;
+    if (saving || (enabledSources.size > 0 && !selection)) return;
     const changed = drafts.filter(item => item.dirty);
     for (const item of changed) {
       const issue = validateProfile(settings, item, item.access !== 'disabled');
@@ -175,67 +221,57 @@ export function PluginEditor({ open, capability, settings, finalFocus, onClose, 
     } finally { setSaving(false); }
   }
 
-  return <ApiConfigDialog<ConfigurableGenerationProvider> open={open} finalFocus={finalFocus} title={capability.name}
-    icon={capability.icon} providers={configurableGenerationProviders}
+  return <ApiConfigPanel<ConfigurableGenerationProvider> service={capability.id} providers={configurableGenerationProviders}
     source={source} enabledSources={enabledSources} onSourceChange={selectSource} onClose={onClose}
     saving={saving} formId={formId} error={error}
-    note="api.billingHint">
+    access={<SkillAccess enabled={selected.access !== 'disabled'} onChange={changeAccess} />}
+    selection={selection} defaultModels={defaultModels}
+    onChooseDefault={item => { if (item.profileId) chooseDefault(item.model, item.profileId); }}>
     <form key={activeId} ref={form} id={formId} onSubmit={submit} noValidate>
-      <div className="api-profile-header">
-        {available.length > 1 ?
-          <Select label={t('api.selectConfig')} className="api-profile-switch" value={draft.id}
+      <div className="api-fields">
+        {available.length > 1 && <div className="col-span-full">
+          <Label htmlFor="plugin-profile">{t('api.selectConfig')}</Label>
+          <Select id="plugin-profile" label={t('api.selectConfig')} variant="field" className="api-select h-[39px]" value={draft.id}
             onChange={id => {
               const profile = available.find(item => item.profile.id === id)?.profile;
               if (profile && id !== activeId) selectProfile(profile);
             }}
             items={available.map(({ profile }) => ({ value: profile.id, label: profile.name.trim() || profile.provider }))} />
-          : <h3 className="api-profile-title">{draft.name.trim() || draft.provider}</h3>}
-        <SkillAccess enabled={selected.access !== 'disabled'} onChange={changeAccess} />
+        </div>}
+        <div><Label htmlFor="plugin-name">{t('api.displayName')}</Label>
+          <Input id="plugin-name" value={draft.name} required maxLength={200}
+            aria-invalid={nameInvalid || undefined} aria-describedby={nameInvalid ? 'plugin-name-error' : undefined}
+            onChange={e => editProfile({ name: e.target.value })} />
+          {issueMessage('plugin-name')}
+        </div>
+        <div><Label htmlFor="plugin-vendor">{t('api.providerName')}<span className="api-optional">{t('api.optional')}</span></Label>
+          <Input id="plugin-vendor" value={draft.vendor} maxLength={200} onChange={e => editProfile({ vendor: e.target.value })} /></div>
+        <div className="col-span-full"><Label htmlFor="plugin-endpoint">{t('api.endpoint')}</Label>
+          <div className="api-input-wrap"><LinkIcon /><Input id="plugin-endpoint" type="url" readOnly={draft.provider === 'Fal.ai' || draft.provider === '火山方舟'}
+            value={draft.endpoint} maxLength={2048} autoComplete="off" spellCheck={false}
+            aria-invalid={endpointInvalid || undefined} aria-describedby={endpointInvalid ? 'plugin-endpoint-error' : undefined}
+            onChange={e => editProfile({ endpoint: e.target.value })} /></div>
+          {issueMessage('plugin-endpoint')}
+        </div>
+        <div className="col-span-full"><Label htmlFor="plugin-key">{t('api.key')}</Label>
+          <div className="api-input-wrap"><KeyRoundIcon /><Input id="plugin-key" type={showKey ? 'text' : 'password'} required={!hasBoundKey}
+            autoComplete="off" spellCheck={false} placeholder={hasBoundKey ? '••••••••••••' : undefined}
+            aria-invalid={keyInvalid || undefined} aria-describedby={keyInvalid ? 'plugin-key-error plugin-key-hint' : 'plugin-key-hint'}
+            value={apiKey} maxLength={8192} onChange={e => editKey(e.target.value)} />
+            <ViewportTooltip label={t(showKey ? 'api.hideKey' : 'api.showKey')}>
+              <Button type="button" size="icon-sm" variant="ghost" className="api-reveal" disabled={!apiKey} aria-pressed={showKey}
+                aria-label={t(showKey ? 'api.hideKey' : 'api.showKey')} onClick={() => setShowKey(!showKey)}>{showKey ? <EyeOffIcon /> : <EyeIcon />}</Button>
+            </ViewportTooltip>
+          </div>
+          {issueMessage('plugin-key')}
+          <small id="plugin-key-hint">{t(hasBoundKey ? 'api.savedKeyHint' : 'api.keyCleared')}</small>
+        </div>
       </div>
-      <Tabs.Root value={tab} onValueChange={(next: ConfigTab) => { setTab(next); setError(null); }}>
-        <Tabs.List className="api-tabs" aria-label={t(capability.name)}>
-          <Tabs.Tab value="connection">{t('api.connectionSettings')}</Tabs.Tab>
-          <Tabs.Tab value="models">
-            {t('api.modelManagement')}
-            <span className="api-model-count">{modelCount}</span>
-          </Tabs.Tab>
-        </Tabs.List>
-        <Tabs.Panel value="connection" keepMounted>
-            <div className="api-fields">
-              <div><Label htmlFor="plugin-name">{t('api.displayName')}</Label>
-                <Input id="plugin-name" value={draft.name} required maxLength={200}
-                  aria-invalid={nameInvalid || undefined} aria-describedby={nameInvalid ? 'plugin-name-error' : undefined}
-                  onChange={e => editProfile({ name: e.target.value })} />
-                {issueMessage('plugin-name')}
-              </div>
-              <div><Label htmlFor="plugin-vendor">{t('api.providerName')}<span className="api-optional">{t('api.optional')}</span></Label>
-                <Input id="plugin-vendor" value={draft.vendor} maxLength={200} onChange={e => editProfile({ vendor: e.target.value })} /></div>
-              <div className="col-span-full"><Label htmlFor="plugin-endpoint">{t('api.endpoint')}</Label>
-                <div className="api-input-wrap"><LinkIcon /><Input id="plugin-endpoint" type="url" readOnly={draft.provider === 'Fal.ai' || draft.provider === '火山方舟'}
-                  value={draft.endpoint} maxLength={2048} autoComplete="off" spellCheck={false}
-                  aria-invalid={endpointInvalid || undefined} aria-describedby={endpointInvalid ? 'plugin-endpoint-error' : undefined}
-                  onChange={e => editProfile({ endpoint: e.target.value })} /></div>
-                {issueMessage('plugin-endpoint')}
-              </div>
-              <div className="col-span-full"><Label htmlFor="plugin-key">{t('api.key')}</Label>
-                <div className="api-input-wrap"><KeyRoundIcon /><Input id="plugin-key" type={showKey ? 'text' : 'password'} required={!hasBoundKey}
-                  autoComplete="off" spellCheck={false} placeholder={hasBoundKey ? '••••••••••••' : undefined}
-                  aria-invalid={keyInvalid || undefined} aria-describedby={keyInvalid ? 'plugin-key-error plugin-key-hint' : 'plugin-key-hint'}
-                  value={apiKey} maxLength={8192} onChange={e => editKey(e.target.value)} />
-                  <Button type="button" size="icon-sm" variant="ghost" className="api-reveal" disabled={!apiKey} aria-pressed={showKey}
-                    aria-label={t(showKey ? 'api.hideKey' : 'api.showKey')} onClick={() => setShowKey(!showKey)}>{showKey ? <EyeOffIcon /> : <EyeIcon />}</Button>
-                </div>
-                {issueMessage('plugin-key')}
-                <small id="plugin-key-hint">{t(hasBoundKey ? 'api.savedKeyHint' : 'api.keyCleared')}</small>
-              </div>
-            </div>
-        </Tabs.Panel>
-        <Tabs.Panel value="models" keepMounted>
-            <GenerationModelFields key={draft.id + ':' + draft.endpoint} profile={draft}
-              onChange={(models, modelInputs) => editProfile({ models, model: models[0] ?? '', modelInputs })} />
-            {issueMessage()}
-        </Tabs.Panel>
-      </Tabs.Root>
+      <div className="mt-5 border-t pt-5">
+        <GenerationModelFields key={draft.id + ':' + draft.provider} profile={draft} apiKey={apiKey}
+          catalogButton={catalogButton} controls={controls} onChange={updateModels} />
+        {issueMessage()}
+      </div>
     </form>
-  </ApiConfigDialog>;
+  </ApiConfigPanel>;
 }

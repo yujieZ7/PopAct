@@ -3,14 +3,18 @@ import { Menu } from '@base-ui/react/menu';
 import { FileOutput, LoaderCircle } from 'lucide-react';
 import type { BlenderExportState, SceneGlbExportRequest, StudioProject } from '../shared/project';
 import { Button } from './components/ui/button';
-import { Toast } from './components/ui/toast';
+import { WindowToast } from './components/ui/toast';
+import { cn } from './lib/utils';
 import { useLanguage } from './language';
 import { ViewportTooltip } from './viewport-controls/viewport-tooltip';
+import { dismissProRenderPromo, isProRenderPromoDismissed } from './pro-render-promo';
+import { ProRenderPromoCard } from './pro-render-promo-card';
 
 const itemClass = 'cursor-pointer rounded-lg px-3 py-2 text-sm outline-none data-highlighted:bg-muted data-disabled:cursor-default data-disabled:opacity-50';
 type Format = 'glb' | 'project' | 'blender';
 const failures = { glb: 'scene.exportGlbFailed', project: 'export.projectFailed',
-  blender: 'export.blenderFailed', version: 'export.blenderVersion' } as const;
+  blender: 'export.blenderFailed', version: 'export.blenderVersion',
+  proDownload: 'export.proDownloadFailed' } as const;
 
 export function ProjectExportMenu({ trigger, project, selectedModelId, videoDisabled, beginVideo }: {
   trigger: RefObject<HTMLButtonElement | null>; project: Pick<StudioProject, 'projectId' | 'revision'>;
@@ -22,6 +26,7 @@ export function ProjectExportMenu({ trigger, project, selectedModelId, videoDisa
   const [saving, setSaving] = useState<Format>();
   const [receipt, setReceipt] = useState<{ path: string } | { failed: keyof typeof failures }>();
   const [blender, setBlender] = useState<BlenderExportState>();
+  const [promoVisible, setPromoVisible] = useState(() => !isProRenderPromoDismissed());
   const projectId = project.projectId;
   useEffect(() => {
     let version = 0;
@@ -77,6 +82,19 @@ export function ProjectExportMenu({ trigger, project, selectedModelId, videoDisa
     beginVideo();
   }
 
+  function closePromo() {
+    dismissProRenderPromo();
+    setPromoVisible(false);
+  }
+
+  async function downloadPro() {
+    try {
+      await window.studio.openProDownload();
+    } catch {
+      setReceipt({ failed: 'proDownload' });
+    }
+  }
+
   function closeFeedback() {
     if (!receiptId) {
       setReceipt(undefined);
@@ -95,10 +113,12 @@ export function ProjectExportMenu({ trigger, project, selectedModelId, videoDisa
       <Menu.Portal>
         <Menu.Positioner align="end" sideOffset={6} className="z-50">
           <Menu.Popup aria-label={t('export.menu')} finalFocus={() => !openingVideo.current}
-            className="min-w-40 rounded-2xl border border-border bg-popover p-1 text-popover-foreground shadow-lg outline-none">
+            className={cn('min-w-40 rounded-2xl border border-border bg-popover p-1 text-popover-foreground shadow-lg outline-none',
+              promoVisible && 'min-w-[19.5rem]')}>
             <Menu.Item className={itemClass} disabled={videoDisabled} onClick={openVideoSettings}>
               {t('video.export')}
             </Menu.Item>
+            {promoVisible && <ProRenderPromoCard onClose={closePromo} onDownload={() => { void downloadPro(); }} />}
             <Menu.Separator className="my-1 border-t border-border" />
             <Menu.Item className={itemClass} disabled={busy} onClick={() => download('project')}>{t('export.projectFile')}</Menu.Item>
             <Menu.Item className={itemClass} disabled={!blender || (!ownedJob && (!!saving || !!blender.active))} onClick={() =>
@@ -117,11 +137,9 @@ export function ProjectExportMenu({ trigger, project, selectedModelId, videoDisa
         </Menu.Positioner>
       </Menu.Portal>
     </Menu.Root>
-    {feedback && <div className="pointer-events-none fixed inset-x-4 top-4 z-50 flex justify-center">
-      <Toast role={'path' in feedback ? 'status' : 'alert'} onClose={closeFeedback}>
-        {'path' in feedback ? t('scene.savedTo', { path: feedback.path })
-          : t(failures[feedback.failed])}
-      </Toast>
-    </div>}
+    {feedback && <WindowToast role={'path' in feedback ? 'status' : 'alert'} onClose={closeFeedback}>
+      {'path' in feedback ? t('scene.savedTo', { path: feedback.path })
+        : t(failures[feedback.failed])}
+    </WindowToast>}
   </>;
 }

@@ -1,6 +1,6 @@
 import { mkdir, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { mediaEndpoints, mediaModels, type MediaRequest } from '../shared/media-generation';
+import { mediaEndpoints, type MediaRequest } from '../shared/media-generation';
 import { error, identifier, modelUrl, object, providerRequest, type Fields } from './provider-transport';
 import sharp from 'sharp';
 import { saveCloudMp4 } from './cloud-video-file';
@@ -28,7 +28,8 @@ function openRouterVideoUrl(raw: unknown, id: string, content = false) {
 export async function submitMedia(input: MediaRequest, apiKey: string, imageOnly = false): Promise<Submission> {
   const { kind, provider, prompt } = input;
   const endpoint = mediaEndpoints[provider];
-  const model = input.model ?? mediaModels[provider][kind];
+  const model = input.model;
+  if (!model) throw error('INVALID_PROVIDER_CONFIG');
   const config = { endpoint, apiKey };
   if (provider === 'Fal.ai') {
     const job = await providerRequest(config, '/' + model, 'submit', JSON.stringify({ prompt }), { auth: 'Key' });

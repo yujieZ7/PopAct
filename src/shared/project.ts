@@ -205,10 +205,11 @@ export interface StudioBridge extends MediaBridge, FrameRenderBridge, Generation
   onProjectDeleted(listener: (projectId: string) => void): () => void;
   onSkillsChanged(listener: () => void): () => void;
   onEditorStateRequest(read: () => EditorSnapshot): () => void;
+  getHomeAgentSetup(): Promise<import('./home-agents').HomeAgentSetup>;
   listAgentConnections(): Promise<AgentConnection[]>;
   openWorkBuddyAuthorization(): Promise<void | 'configFailed'>;
   openDesktopAgent(agent: DesktopAgent, entry?: 'home', draft?: QuickStartDraft | string): Promise<void | 'configFailed'>;
-  startCodexChat(replace?: boolean, draft?: QuickStartDraft | string): Promise<CodexLaunch>;
+  startCodexChat(replace?: boolean, draft?: QuickStartDraft | string, verifyOnly?: boolean): Promise<CodexLaunch>;
   getMcpConnection(): Promise<{ command: string; args: string[]; env: Record<string, string> }>;
   getCodexLaunch(): Promise<CodexLaunch>;
   convertAsset(extension: string, bytes: ArrayBuffer): Promise<Uint8Array<ArrayBuffer>>;
@@ -225,6 +226,7 @@ export interface StudioBridge extends MediaBridge, FrameRenderBridge, Generation
     ready(error?: string): void;
   };
   openGitHub(): Promise<void>;
+  openProDownload(): Promise<void>;
   releaseVersion: string;
   releaseSource: import('./client-update').ReleaseSource;
   checkClientUpdate(): Promise<import('./client-update').ClientUpdate>;

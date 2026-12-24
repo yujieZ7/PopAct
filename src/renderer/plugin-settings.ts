@@ -8,7 +8,7 @@ export type PluginSettings = GenerationProfileSettings;
 
 export function blankProfile(provider: Provider): Profile {
   return { id: '', provider, name: '', vendor: provider === 'Custom' ? '' : provider,
-    ...generationDefaults[provider] };
+    endpoint: generationDefaults[provider].endpoint, model: '' };
 }
 
 export function readSettings(raw: string | null): PluginSettings {
@@ -38,7 +38,7 @@ export function readSettings(raw: string | null): PluginSettings {
         return { profiles, defaultId: profiles.some(p => p.id === data.defaultId) ? data.defaultId : null };
       }
     } catch {
-      // An unreadable local preference falls back to the mock presets.
+      // An unreadable preference starts with unconfigured providers.
     }
   }
   return {
@@ -71,7 +71,7 @@ export function legacyGenerationSettings(raw: string | null): PluginSettings {
     if (Array.isArray(generation.profiles) && retained.length === parsed.profiles.length &&
         (retiredDefault || generation.defaultId === null || generation.defaultId === parsed.defaultId)) {
       return { ...parsed, profiles: parsed.profiles.map(p => !p.endpoint && !p.model ?
-        { ...p, ...generationDefaults[p.provider] } : p) };
+        { ...p, endpoint: generationDefaults[p.provider].endpoint } : p) };
     }
   } catch { /* Preserve the affected source for explicit editing. */ }
   const unavailable = { ...blankProfile('Custom'), id: 'unavailable-source', name: 'Custom' };

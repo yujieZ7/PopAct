@@ -1,12 +1,13 @@
 import type { Dictionary } from '../../locale';
 
 export default {
-  "skills.builtInSkills": "内蔵スキル",
+  "skills.builtInSkills": "システムスキル",
   "skills.importTakesPriority": "マイスキルに同名のスキルがあります。インポートしたスキルを削除すると、この設定が適用されます。",
   "skills.mySkills": "マイスキル",
   "skills.provider": "API 提供元：{source}",
   "skills.emptyLocal": "ローカルスキルはまだインポートされていません。",
-  "skills.emptyBuiltin": "表示できる内蔵スキルはありません。",
+  "skills.emptyLocalHint": "右上の「{action}」をクリックして追加できます。",
+  "skills.emptyBuiltin": "表示できるシステムスキルはありません。",
   "skills.title": "スキル",
   "skills.discoveryHint": "エージェントは有効なスキルを見つけ、必要に応じて手順を読み取れます。",
   "skills.addLocal": "ローカルスキルを追加",
@@ -14,6 +15,7 @@ export default {
   "skills.update": "既存のスキルを更新",
   "skills.removeSkill": "スキルを削除",
   "skills.details": "スキルの詳細",
+  "skills.clickForDetails": "クリックして詳細を表示",
   "skills.operationFailed": "スキルの操作に失敗しました。",
   "skills.refresh": "一覧を更新",
   "skills.enableNamed": "スキル {name} を有効にする",

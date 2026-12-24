@@ -36,7 +36,7 @@ export function AssetCard({ asset, now, selected, onToggle, onDelete, onRelink }
     [t('assets.source'), source],
     [t('assets.savedOn'), dateText]
   ];
-  return <li data-selected={selected || undefined} className="relative min-w-0 rounded-2xl border bg-card p-3 transition-colors hover:border-ring data-selected:border-primary data-selected:ring-1 data-selected:ring-primary">
+  return <li data-selected={selected || undefined} className="relative min-w-0 rounded-2xl border bg-card p-2.5 transition-colors hover:border-ring data-selected:border-primary data-selected:ring-1 data-selected:ring-primary">
     <AssetThumbnail asset={asset} />
     {selected !== undefined ? <>
       <button type="button" aria-pressed={selected} aria-label={t('assets.selectNamed', { name: asset.name })}
@@ -61,9 +61,9 @@ export function AssetCard({ asset, now, selected, onToggle, onDelete, onRelink }
         <DialogIconClose className="bg-secondary" />
       </DialogContent>
     </Dialog>}
-    <div className="workspace-card-info mt-3">
+    <div className="workspace-card-info mt-2">
       <div className="px-1">
-        {selected !== undefined ? <span className="block truncate text-base font-bold">{asset.name}</span> : <InlineEditableName name={asset.name} placement="card" maxLength={maxAssetNameLength}
+        {selected !== undefined ? <span className="block truncate text-sm font-bold">{asset.name}</span> : <InlineEditableName name={asset.name} placement="card" maxLength={maxAssetNameLength}
           renameLabel={t('assets.renameNamed', { name: asset.name })} inputLabel={t('assets.name')}
           errorLabel={t('assets.renameFailed')} saveName={value => renameStoredAsset(asset, value)} />}
         <time dateTime={asset.savedAt} className="text-xs tabular-nums text-muted-foreground">{assetSavedLabel(asset, now, language, t)}</time>

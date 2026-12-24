@@ -14,17 +14,8 @@
   box-shadow: 0 28px 75px -28px #00000042, 0 4px 15px #0000000b;
 }
 .api-config-dialog[data-nested-dialog-open] { filter: brightness(.8); }
-.api-config-header {
-  display: flex;
-  align-items: center;
-  flex: none;
-  gap: 15px;
-  min-height: 92px;
-  padding: 16px 28px;
-  border-bottom: 1px solid var(--border);
-}
-.api-config-header [data-slot="dialog-title"] { font-size: 23px; font-weight: 650; line-height: 1.3; }
-.api-close { align-self: flex-start; margin-left: auto; color: var(--muted-foreground); }
+.api-service-tab > svg { flex: none; width: 20px; height: 20px; }
+.api-config-summary { grid-template-columns: minmax(0, 1fr) auto 38%; }
 .api-config-body { display: grid; grid-template-columns: 224px minmax(0, 1fr); flex: 1; min-height: 0; }
 .api-sidebar {
   display: flex;
@@ -41,6 +32,7 @@
 .api-source {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 10px;
   width: 100%;
   min-height: 42px;
@@ -64,71 +56,48 @@
   font-size: 11px;
   white-space: nowrap;
 }
+.api-source-badge[data-default="true"] { background: var(--primary); color: var(--primary-foreground); }
 .api-config-main { min-width: 0; padding: 25px 36px; overflow-y: auto; scrollbar-width: thin; }
-.api-profile-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.api-profile-header { margin-bottom: 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .api-config-footer button, .api-model-tools button { border-radius: 8px; font-size: 13px; font-weight: 550; }
-.api-profile-switch, .api-profile-title { font-size: 31px; font-weight: 650; letter-spacing: -.035em; line-height: 1.35; }
-.api-profile-switch {
-  justify-content: flex-start;
-  gap: 10px;
-  flex-shrink: 1;
-  min-width: 0;
-  max-width: 100%;
-  height: auto;
-  padding: 0;
-  border: none;
-  background: transparent;
-  border-radius: 4px;
+.api-source-title { font-size: 24px; font-weight: 650; letter-spacing: -.035em; line-height: 1.35; }
+@media (hover: hover) and (pointer: fine) {
+  .api-config-main[data-needs-default="false"] li:not(:hover, :focus-within) .api-default-action { opacity: 0; }
 }
-.api-profile-switch:hover, .api-profile-switch[aria-expanded="true"] { background: transparent; color: var(--primary); }
-.api-profile-switch > span:first-child { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.api-profile-switch svg { color: var(--muted-foreground); }
-.api-tabs { display: flex; gap: 25px; margin: 13px 0 22px; border-bottom: 1px solid var(--border); }
-.api-tabs [role="tab"] {
-  display: inline-flex; align-items: center; gap: 7px; min-height: 42px; margin-bottom: -1px; padding: 0 1px;
-  border-bottom: 2px solid transparent; color: var(--muted-foreground); font-weight: 550; cursor: pointer;
-}
-.api-tabs [aria-selected="true"] { color: var(--primary); border-color: currentColor; }
 .api-model-count { min-width: 20px; padding: 0 3px; border-radius: 5px; background: var(--muted); color: var(--muted-foreground); font-size: 11px; text-align: center; }
 .api-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 16px 20px; }
-.api-fields :is(label, dt) { margin-bottom: 7px; font-size: 13px; line-height: 1.5; font-weight: 600; }
+.api-fields label { margin-bottom: 7px; font-size: 13px; line-height: 1.5; font-weight: 600; }
 .api-optional, .api-fields small { font-size: 12px; font-weight: 400; color: var(--muted-foreground); }
 .api-fields small { display: block; margin-top: 6px; }
 .api-fields input { height: 39px; padding-inline: 12px; border: 1px solid var(--border); border-radius: 7px; background: var(--background); }
 .api-select { border-color: var(--border); border-radius: 7px; background: var(--background); }
 .api-select:not(:disabled):is(:hover, [aria-expanded="true"]) { background: var(--muted); }
 .api-select:focus-visible { border-color: var(--ring); }
-.api-connection-value {
-  min-height: 39px; padding: 8px 12px; overflow-wrap: anywhere;
-  border: 1px solid var(--border); border-radius: 7px; background: var(--background); font-size: 14px;
-}
 .api-input-wrap { position: relative; display: flex; align-items: center; }
 .api-input-wrap > svg { position: absolute; left: 12px; width: 15px; height: 15px; color: var(--muted-foreground); pointer-events: none; }
 .api-input-wrap input { padding-left: 36px; font: 13px/1.5 var(--font-mono); }
 .api-input-wrap:has(.api-reveal) input { padding-right: 42px; }
 .api-reveal { position: absolute; right: 4px; color: var(--muted-foreground); }
-.api-config-footer { display: flex; flex: none; align-items: center; gap: 10px; min-height: 69px; padding: 12px 27px; border-top: 1px solid var(--border); }
-.api-footer-message { flex: 1; min-width: 0; color: var(--muted-foreground); font-size: 12px; }
-.api-footer-message p { display: flex; align-items: center; gap: 8px; }
-.api-footer-message svg { flex: none; width: 15px; height: 15px; }
+.api-config-footer { display: flex; flex: none; align-items: center; justify-content: flex-end; gap: 10px; min-height: 69px; padding: 12px 27px; border-top: 1px solid var(--border); }
+.api-footer-message { flex: 1; min-width: 0; font-size: 12px; }
 .api-config-footer button { min-width: 69px; }
-.api-source:focus-visible, .api-tabs button:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.api-source:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
 @media (max-width: 840px) {
   .api-config-body { grid-template-columns: 175px minmax(0, 1fr); }
   .api-config-main { padding-inline: 23px; }
 }
 @media (max-width: 680px) {
   .api-config-dialog { width: 100vw; height: 100dvh; border: none; border-radius: 0; }
-  .api-config-header { min-height: 76px; padding: 12px 16px; gap: 12px; }
-  .api-config-header [data-slot="dialog-title"] { font-size: 20px; }
+  .api-config-summary { grid-template-columns: auto minmax(0, 1fr); }
+  .api-config-summary [data-slot="dialog-description"] { grid-column: 1 / -1; }
   .api-config-body { display: flex; flex-direction: column; }
   .api-sidebar { flex: none; padding: 6px 10px; border: 0; border-bottom: 1px solid var(--border); }
   .api-sidebar nav { display: flex; gap: 3px; overflow: auto; }
   .api-sidebar h3 { display: none; }
   .api-source { flex: none; width: auto; min-height: 34px; padding: 0 8px; font-size: 12px; }
   .api-config-main { flex: 1; padding: 18px 16px; }
-  .api-profile-switch, .api-profile-title { font-size: 26px; }
+  .api-source-title { font-size: 20px; }
   .api-fields { gap: 13px 12px; }
-  .api-config-footer { min-height: 58px; padding: 10px 15px; }
-  .api-footer-message svg { display: none; }
+  .api-config-footer { flex-wrap: wrap; min-height: 58px; padding: 10px 15px; }
+  .api-footer-message { flex-basis: 100%; }
 }

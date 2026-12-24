@@ -1,12 +1,13 @@
 import type { Dictionary } from '../../locale';
 
 export default {
-  "skills.builtInSkills": "내장 스킬",
+  "skills.builtInSkills": "시스템 스킬",
   "skills.importTakesPriority": "내 스킬에 같은 이름으로 가져온 스킬이 있습니다. 가져온 스킬을 삭제하면 이 설정이 적용됩니다.",
   "skills.mySkills": "내 스킬",
   "skills.provider": "API 제공자: {source}",
   "skills.emptyLocal": "아직 가져온 로컬 스킬이 없습니다.",
-  "skills.emptyBuiltin": "표시할 내장 스킬이 없습니다.",
+  "skills.emptyLocalHint": "오른쪽 상단의 ‘{action}’ 버튼을 눌러 스킬을 추가하세요.",
+  "skills.emptyBuiltin": "표시할 시스템 스킬이 없습니다.",
   "skills.title": "스킬",
   "skills.discoveryHint": "에이전트가 활성화된 스킬을 찾고 필요할 때 지침을 읽습니다.",
   "skills.addLocal": "로컬 스킬 추가",
@@ -14,6 +15,7 @@ export default {
   "skills.update": "기존 스킬 업데이트",
   "skills.removeSkill": "스킬 제거",
   "skills.details": "스킬 세부 정보",
+  "skills.clickForDetails": "클릭하여 세부 정보 보기",
   "skills.operationFailed": "스킬 작업에 실패했습니다.",
   "skills.refresh": "목록 새로 고침",
   "skills.enableNamed": "{name} 스킬 활성화",

@@ -1,3 +1,4 @@
+import type { InputType, ModelInputs } from './model-inputs';
 import hosts from './deployment-hosts.json';
 
 export const nativeGenerationProviders = ['Tripo', 'Meshy', 'Fal.ai', '火山方舟'] as const;
@@ -61,6 +62,7 @@ export interface GenerationProfile {
   endpoint: string;
   model: string;
   models?: string[];
+  disabledModels?: string[];
   modelInputs?: Record<string, ModelInputSupport>;
   modelOutputs?: Record<string, GatewayOutput>;
   revision?: number;
@@ -75,23 +77,7 @@ export function addedModels(profile: Pick<GenerationProfile, 'model' | 'models'>
 }
 
 export type GatewayOutput = '3d' | 'other';
-export interface GatewayModel { id: string; owner?: string; output?: GatewayOutput; input?: ModelInputSupport }
-
-// Seed the picker while a public catalog loads or is offline. A successful refresh replaces these entries.
-export function presetGenerationModels(provider: ConfigurableGenerationProvider): GatewayModel[] {
-  if (provider === '火山方舟') return [{ id: generationDefaults[provider].model, output: '3d', input: 'image' }];
-  if (provider === 'Tripo' || provider === 'Meshy') {
-    const ids = provider === 'Tripo' ? [TRIPO_DEFAULT_MODEL, 'v3.0-20250812', 'P2-20260801', 'P1-20260311']
-      : [generationDefaults.Meshy.model, 'meshy-6', 'meshy-6-lite', 'meshy-t2.5'];
-    return ids.map(id => ({ id, output: '3d', input: 'both' }));
-  }
-  const ids = [
-    'meshy/v7.1/text-to-3d', 'meshy/v7.1/image-to-3d',
-    'tripo3d/h3.5/text-to-3d', 'tripo3d/h3.5/image-to-3d',
-    'fal-ai/trellis'
-  ];
-  return ids.map(id => ({ id, output: '3d', input: falEndpointMode(id) }));
-}
+export interface GatewayModel { id: string; owner?: string; output?: GatewayOutput; input?: ModelInputSupport; inputs?: InputType[] }
 
 export type ModelInputSupport = 'both' | 'text' | 'image';
 export function falEndpointMode(id: string): 'text' | 'image' | undefined {
@@ -103,7 +89,7 @@ export type GenerationAccess = 'disabled' | 'enabled' | 'default';
 export interface GenerationProfileSettings {
   profiles: GenerationProfile[];
   defaultId: string | null;
-  /** null identifies the official service. Older catalogs enabled only their default. */
+  /** Older catalogs enabled only their default. A null ID means no default. */
   enabledIds?: (string | null)[];
 }
 
@@ -130,7 +116,8 @@ export type GenerationSource = {
 export interface GenerationProfileBridge {
   initializeGenerationProfiles(legacy: GenerationProfileSettings): Promise<GenerationProfileSettings>;
   generationProfiles(): Promise<GenerationProfileSettings>;
-  listNativeGenerationModels(provider: ConfigurableGenerationProvider): Promise<GatewayModel[]>;
+  listFalModelInputs(kind: '3d' | 'image' | 'video', ids: string[]): Promise<ModelInputs>;
+  listNativeGenerationModels(provider: ConfigurableGenerationProvider, profileId?: string, key?: string): Promise<GatewayModel[]>;
   saveGenerationProfile(profile: GenerationProfile, key?: string, access?: GenerationAccess): Promise<GenerationProfileSettings>;
   saveGenerationProfiles(batch: GenerationProfileBatch): Promise<GenerationProfileSettings>;
 }

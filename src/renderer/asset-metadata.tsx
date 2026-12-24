@@ -7,5 +7,5 @@ export function AssetMetadata({ size, source, status }: {
 }) {
   const { t } = useLanguage();
   const summary = [size, source, status && t(status)].filter(Boolean).join(' · ');
-  return <p className="mt-2 wrap-anywhere px-1 text-xs text-muted-foreground">{summary}</p>;
+  return <p className="mt-1 wrap-anywhere px-1 text-xs text-muted-foreground">{summary}</p>;
 }

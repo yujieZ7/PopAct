@@ -1,9 +1,8 @@
 import { useEffect, useState, type ReactElement } from 'react';
-import { createPortal } from 'react-dom';
-import { agentConnectionPrompt, projectConnectionText, type McpConnectionSettings } from './agent-connection-prompt';
 import { Button } from './components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle, DialogTrigger } from './components/ui/dialog';
-import { Toast } from './components/ui/toast';
+import { agentConnectionPrompt, projectConnectionText, type McpConnectionSettings } from './agent-connection-prompt';
+import { WindowToast } from './components/ui/toast';
 import { useLanguage } from './language';
 
 export function AgentConnectionDialog({ trigger, onCopied, projectId }: {
@@ -77,11 +76,6 @@ export function AgentConnectionDialog({ trigger, onCopied, projectId }: {
         </DialogFooter>
       </DialogContent>
     </Dialog>
-    {copied && createPortal(
-      <div className="pointer-events-none fixed inset-x-4 top-4 z-50 flex justify-center">
-        <Toast onClose={() => setCopied(false)}>{t('home.promptCopied')}</Toast>
-      </div>,
-      document.body
-    )}
+    {copied && <WindowToast onClose={() => setCopied(false)}>{t('home.promptCopied')}</WindowToast>}
   </>;
 }

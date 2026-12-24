@@ -1,4 +1,5 @@
-import { falEndpointMode, generationDefaults, generationProtocol, type GenerationProvider } from '../shared/generation-profiles';
+import { validManualModelId } from '../shared/media-generation';
+import { falEndpointMode, generationProtocol, type GenerationProvider } from '../shared/generation-profiles';
 import type { ImageRecipe } from '../shared/model-generation';
 import { pollArk, submitArk } from './ark-provider';
 import { error, identifier, modelUrl, object, providerRequest, type ProviderConfig, type RemoteModelStatus } from './provider-transport';
@@ -37,10 +38,10 @@ export function validateModelMode(route: Route, mode: ModelMode) {
   if (route.provider === 'Tripo' && (!model || model.length > 256)) throw error('INVALID_PROVIDER_CONFIG');
   if (route.provider === '火山方舟') {
     if (mode !== 'image') throw error('UNSUPPORTED_INPUT_MODE');
-    if (route.protocol !== 'native' || model !== generationDefaults[route.provider].model) throw error('INVALID_PROVIDER_CONFIG');
+    if (route.protocol !== 'native' || !validManualModelId(route.provider, model)) throw error('INVALID_PROVIDER_CONFIG');
   }
   if (route.provider === 'Fal.ai' && route.protocol === 'native') {
-    if (!/^[a-z0-9][a-z0-9._-]*(\/[a-z0-9][a-z0-9._-]*)+$/.test(model)) throw error('INVALID_PROVIDER_CONFIG');
+    if (!validManualModelId(route.provider, model)) throw error('INVALID_PROVIDER_CONFIG');
     const explicit = falEndpointMode(model);
     if (explicit && explicit !== mode) throw error('UNSUPPORTED_INPUT_MODE');
   }

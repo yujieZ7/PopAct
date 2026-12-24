@@ -74,9 +74,11 @@ export class ModelGenerationService implements ModelGenerationRuntime {
 
   async listApis(): Promise<ModelApiOption[]> {
     const options: ModelApiOption[] = [];
-    for (const source of await this.profiles.candidates()) {
+    const candidates = await this.profiles.candidates();
+    for (const source of candidates) {
+      const selection = source === candidates[0] ? { default: true } : {};
       const modes = (['text', 'image'] as const).filter(mode => !inputIssue(source, mode));
-      if (modes.length) options.push({ profileId: source.profileId, name: source.profileName, provider: providerIds[source.provider],
+      if (modes.length) options.push({ ...selection, profileId: source.profileId, name: source.profileName, provider: providerIds[source.provider],
         model: source.model, modes, billing: 'provider' });
     }
     return options;
@@ -90,7 +92,7 @@ export class ModelGenerationService implements ModelGenerationRuntime {
     let sources: GenerationSource[];
     try { sources = await this.profiles.candidates(); }
     catch { throw new ModelGenerationError('GENERATION_SETTINGS_UNAVAILABLE', 'Open the 3D generation settings and verify the configurations.'); }
-    if (input.mode === 'image' && (input.expectedProvider)) {
+    if (input.mode === 'image' && input.expectedProvider) {
       const provider = input.expectedProvider;
       sources = sources.filter(source => providerIds[source.provider] === provider);
       if (!sources.length) throw new ModelGenerationError('PROFILE_CHANGED', 'Enable the requested provider in PopAct before choosing an image.');
@@ -104,20 +106,13 @@ export class ModelGenerationService implements ModelGenerationRuntime {
     }
     sources = sources.filter(s => matches(s, input.mode, target));
     if (!sources.length) throw new ModelGenerationError('NO_MATCHING_API', 'No enabled 3D API matches the request. Check PopAct API settings.');
-    if (skill?.prefer) sources.sort((a, b) => Number(matches(b, input.mode, skill.prefer)) - Number(matches(a, input.mode, skill.prefer)));
-    let firstIssue: ModelGenerationError | undefined;
-    for (const source of sources) {
-      signal?.throwIfAborted();
-      const issue = inputIssue(source, input.mode, input.mode === 'text' ? input.prompt : undefined, maxCredits);
-      if (issue) {
-        firstIssue ??= issue;
-        continue;
-      }
-      const adapter = this.adapters.find(a => a.profile === source.provider);
-      if (!adapter) throw new ModelGenerationError('UNSUPPORTED_PROVIDER', 'No adapter is installed for this configuration.');
-      return adapter.service.quote(input, source);
-    }
-    throw firstIssue ?? new ModelGenerationError('NO_MATCHING_API', 'Enable a compatible 3D generation API in PopAct.');
+    const source = sources[0];
+    signal?.throwIfAborted();
+    const issue = inputIssue(source, input.mode, input.mode === 'text' ? input.prompt : undefined, maxCredits);
+    if (issue) throw new ModelGenerationError(issue.code, issue.message + ' Ask the user before changing the model or provider.', issue.details);
+    const adapter = this.adapters.find(item => item.profile === source.provider);
+    if (!adapter) throw new ModelGenerationError('UNSUPPORTED_PROVIDER', 'No adapter is installed for this configuration.');
+    return adapter.service.quote(input, source);
   }
 
   async start(input: ModelQuoteInput, options: ModelStartOptions, readSkill: () => Promise<QuoteRouting['skill']>,

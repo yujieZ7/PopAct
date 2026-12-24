@@ -73,6 +73,12 @@ export class CodexConfiguration {
     return (command === basename(command) || isAbsolute(command)) && /^node(?:\.exe)?$/i.test(basename(command));
   }
 
+  async registered(call: CodexCall) {
+    const { config } = configRead.parse(await call(2, 'config/read', { includeLayers: true }));
+    const server = config.mcp_servers?.popact;
+    return !!server && this.matches(server);
+  }
+
   async prepare(call: CodexCall, mode: ConnectionMode): Promise<Preparation> {
     const { config, layers } = configRead.parse(await call(2, 'config/read', { includeLayers: true }));
     const user = layers.find(layer => layer.name.type === 'user' && !layer.name.profile);

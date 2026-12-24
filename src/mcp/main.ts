@@ -35,6 +35,7 @@ const server = new McpServer({ name: 'popact', title: 'PopAct', version: '0.1.0'
     'For product presentation videos, read product-video-orchestration before planning shots. At the transition from layout to camera authoring, read studio-camera-motion before writing shots. Supply projectAspect to create_project for a specified delivery frame. ' +
     'For local PopAct exports use export_viewport for stills and export_timeline for videos. Do not run or script Blender rendering for previews, stills or videos. Name Blender when asked or needed for setup, path selection or troubleshooting. ' +
     'When a user or Skill references Blender modeling code, read its original calls and get_blender_modeling_workflow to map them into editable PopAct geometry. ' +
+    'Use the saved default for each generation capability. If it is unavailable or incompatible, ask before changing its model or provider. Do not switch automatically based on a skill preference. ' +
     'For third-party image and video generation, use list_media_generation_apis, start_media_generation and get_media_generation. ' +
     'For a requested 3D generation use start_3d_generation with the active skill. Use list_3d_generation_apis to resolve a named configuration and quote_3d_generation for quote-only requests. ' +
     'If none match, continue with the applicable PopAct tools. ' +
@@ -297,17 +298,17 @@ server.registerTool('export_local_model', {
   inputSchema: z.strictObject({ localAssetId: z.string().regex(/^[a-zA-Z0-9_-]{1,160}$/) })
 }, async args => result(await request('/v1/assets/export-model', args, 60000)));
 server.registerTool('list_3d_generation_apis', {
-  description: 'List enabled third-party 3D APIs and models in default order with their supported input modes.',
+  description: 'List enabled third-party 3D APIs and models with their supported input modes. The saved default is marked default=true when available.',
   inputSchema: empty, annotations: { readOnlyHint: true }
 }, async () => result(await request('/v1/model-generation/apis', undefined, 60000)));
 server.registerTool('start_3d_generation', {
-  description: 'Start 3D generation from text or reference images. Supply the active skill name and source from list_skills. PopAct selects an enabled API. ' +
+  description: 'Start 3D generation from text or reference images. Supply the active skill name and source from list_skills. PopAct uses the saved default unless the user specifies or approves another model or provider. ' +
     'The selected provider bills its API key owner. Keep requestId for recovery. Use target to select an API, and expectedProvider when attaching an image.',
   inputSchema: startGeneration
 }, async (args, { signal }) => result(await request('/v1/model-generation/start', args,
   args.mode === 'image' ? null : 90_000, undefined, { signal })));
 server.registerTool('quote_3d_generation', {
-  description: 'Prepare a 3D model generation using an enabled provider. Returns the chosen model, configuration and billing details.',
+  description: 'Prepare a 3D model generation using the saved default. Ask before switching models or providers. Pass the active skill from list_skills and use target for an explicit override. Returns the chosen model, configuration and billing details.',
   inputSchema: quoteGeneration
 }, async (args, { signal }) => result(await request('/v1/model-generation/quote', args,
   args.mode === 'image' ? null : 30_000, undefined, { signal })));

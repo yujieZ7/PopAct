@@ -8,6 +8,7 @@ import type { CameraView, DisplayedProject, ProjectSummary, StudioBridge } from 
 import { ProjectList, type ProjectSort } from './project-list';
 import { forgetCover } from './project-cover-cache';
 import { readPreference, removePreference, savePreference } from './lib/preferences';
+import { useStarActivity } from './use-star-activity';
 import { HomePage } from './home-page';
 import { Alert, AlertAction, AlertDescription } from './components/ui/alert';
 import { Button } from './components/ui/button';
@@ -71,6 +72,10 @@ export function App({ requestedPage }: { requestedPage?: PageRequest }) {
   const [projectSort, setProjectSort] = useState<ProjectSort>('default');
   const [view, dispatch] = useReducer(workspaceView, requestedPage?.page ?? 'home', initialView);
   const current = view.scene ?? (view.active ? 'projects' : view.page);
+  const activeProjectId = view.scene?.projectId;
+  useEffect(() => {
+    if (activeProjectId) markUsed(activeProjectId);
+  }, [activeProjectId]);
   const activeTab = view.tabs.find(tab => tab.key === view.active);
   const previousTabs = useRef(view.tabs);
   useEffect(() => {
@@ -87,6 +92,7 @@ export function App({ requestedPage }: { requestedPage?: PageRequest }) {
     previousRequest.current = requestedPage;
   }, [requestedPage]);
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
+  useStarActivity(projects, status === 'ready');
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let active = true;
@@ -95,7 +101,7 @@ export function App({ requestedPage }: { requestedPage?: PageRequest }) {
     let catalogReady = false;
     const subscription = subscribeScene(window.studio, (scene, summary, openedTab, background) => {
       if (summary) {
-        if (catalogReady && !knownProjects.has(summary.projectId)) markCreated(summary.projectId);
+        if (catalogReady && !knownProjects.has(summary.projectId)) markUsed(summary.projectId);
         knownProjects.add(summary.projectId);
         catalogChanged = true;
         updateProject(summary);
@@ -140,7 +146,7 @@ export function App({ requestedPage }: { requestedPage?: PageRequest }) {
     });
   }
 
-  function markCreated(id: string) {
+  function markUsed(id: string) {
     const time = Math.max(Date.now(), lastVisit.current + 1);
     lastVisit.current = time;
     savePreference(recentKey(id), String(time));
@@ -248,7 +254,8 @@ export function App({ requestedPage }: { requestedPage?: PageRequest }) {
   return <>
     {titlebar}
     {sidebar}
-    {current === 'home' && <><HomePage />{mounted}</>}
+    {current === 'home' && <><HomePage ready={status === 'ready'} recent={recent} onOpen={open} onDelete={deleteProject}
+      onNavigate={navigate} />{mounted}</>}
     {current === 'projects' && <><ProjectList key={view.active ?? 'projects'} projects={projects} unavailableFiles={unavailableFiles} loading={status === 'loading'} failed={status === 'failed'}
       onRetry={() => { setStatus('loading'); setAttempt(value => value + 1); }}
       sort={projectSort} onSortChange={setProjectSort} draftTabKey={view.active ?? undefined}

@@ -5,8 +5,8 @@ import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, net, protocol, sh
 import { CodexConfiguration, CodexLauncher, prepareCodexChat, resolveCodexDraftUrl } from './codex-launch';
 import { desktopAgentLaunchUrl, launchDesktopAgent } from './desktop-agent-launch';
 import { codexDesktop } from './codex-desktop';
-import { isCodexThreadArchived } from './codex-thread';
-import { configureClaudeConnection, configureSceneApprovals, configureWorkBuddyMcp, desktopAgentConfigDir } from './desktop-agent-settings';
+import { isCodexThreadArchived, withCodexServer } from './codex-thread';
+import { registeredAgent, configureClaudeConnection, configureSceneApprovals, configureWorkBuddyMcp, desktopAgentConfigDir } from './desktop-agent-settings';
 import { UpdateRegistry } from './update-registry';
 import { ClientUpdater, clientRelease } from './client-updater';
 import { replaceMacApp, launchWindowsInstaller } from './install-client';
@@ -28,7 +28,7 @@ import { quickStartDraftSchema, type QuickStartDraft } from '../shared/quick-sta
 import { z } from 'zod';
 import { MediaGeneration } from './media-generation';
 import { GenerationProfiles } from './generation-profiles';
-import { listNativeGenerationModels } from './native-model-catalog';
+import { listFalModelInputs } from './native-model-catalog';
 import { importIntoProject } from './project-import';
 import { installExampleProjects } from './example-projects';
 import { DesktopModelLibrary } from './model-library';
@@ -83,7 +83,7 @@ async function launch() {
     if (window && !window.isDestroyed()) window.webContents.send('studio:project-summary-changed', summary);
   });
   const opensProject = !!startup && process.env.STUDIO_OPEN_PROJECT === '1';
-  await installExampleProjects(directory);
+  await installExampleProjects(directory, app.getLocale());
   await workspace.init(opensProject);
   const release = clientRelease(app.isPackaged, require('./release.json'));
   const windowStateFile = join(app.getPath('userData'), 'window-state.json');
@@ -141,6 +141,23 @@ async function launch() {
   };
   const agents = new AgentConnections();
   handle('agent-connections', () => agents.list());
+  handle('home-agent-setup', async () => {
+    const home = app.getPath('home');
+    async function inspectCodex() {
+      const cli = await desktop.cli();
+      if (!cli) return 'unavailable';
+      return await withCodexServer(cli, call => configuration.registered(call)) ? 'configured' : 'missing';
+    }
+    async function inspect(agent: 'Claude Code' | 'WorkBuddy') {
+      return await registeredAgent(agent, home, configuration.connection) ? 'configured' : 'missing';
+    }
+    const [codexStatus, claude, workBuddy] = await Promise.all([
+      inspectCodex().catch(() => 'unknown'),
+      inspect('Claude Code').catch(() => 'unknown'),
+      inspect('WorkBuddy').catch(() => 'unknown')
+    ]);
+    return { Codex: codexStatus, 'Claude Code': claude, WorkBuddy: workBuddy };
+  });
   async function openDesktopAgent(agent: unknown, entry?: unknown, workflowPrompt?: string | QuickStartDraft) {
     if (agent !== 'Claude Code' && agent !== 'WorkBuddy') throw new Error('Unknown desktop agent');
     agents.connecting(agent);
@@ -193,10 +210,12 @@ async function launch() {
     }
     return { agent: request.agent, briefSha256: task.briefSha256, decision: task.decision };
   }
-  handle('start-codex-chat', async (replace?: boolean, draft?: unknown) => {
+  handle('start-codex-chat', async (replace?: boolean, draft?: unknown, verifyOnly?: unknown) => {
     const workflow = quickStartDraftSchema.or(projectAgentPrompt).optional().parse(draft);
     agents.connecting('Codex');
-    const launch = await codex.start(replace === true, workflow);
+    const prompt = verifyOnly === true
+      ? 'Only report whether PopAct is connected. Do not create or modify a project. Reply in my language.' : workflow;
+    const launch = await codex.start(replace === true, prompt);
     if (launch.phase === 'error' && launch.reason === 'notInstalled') agents.cancel('Codex');
     else if (launch.phase === 'error' || launch.phase === 'conflict' || launch.phase === 'expired') agents.failed('Codex');
     return launch;
@@ -210,12 +229,13 @@ async function launch() {
     image: join(app.getPath('pictures'), 'PopAct'), video: join(app.getPath('videos'), 'PopAct')
   });
   handle('list-media-models', media.listModels.bind(media));
-  handle('media-profiles', () => media.profiles());
-  handle('save-media-profiles', changes => media.saveProfiles(changes));
+  handle('media-settings', () => media.configuration());
+  handle('save-media-configuration', media.saveProfiles.bind(media));
   const generationProfiles = new GenerationProfiles(join(app.getPath('userData'), 'generation-profiles.json'));
   handle('initialize-generation-profiles', generationProfiles.initialize.bind(generationProfiles));
   handle('generation-profiles', () => generationProfiles.settings());
-  handle('list-native-generation-models', listNativeGenerationModels);
+  handle('list-fal-model-inputs', listFalModelInputs);
+  handle('list-native-generation-models', generationProfiles.listModels.bind(generationProfiles));
   handle('save-generation-profile', generationProfiles.save.bind(generationProfiles));
   handle('save-generation-profiles', generationProfiles.saveAll.bind(generationProfiles));
   let candidate: { token: string; directory: string; doc: SkillDocument } | undefined;
@@ -309,6 +329,9 @@ async function launch() {
   handle('read-project-resource', (projectId: string, resourceId: string) => workspace.readProjectResource(projectId, resourceId));
   handle('open-github', () => {
     return shell.openExternal('https://github.com/manycore-research/PopAct');
+  });
+  handle('open-pro-download', () => {
+    return shell.openExternal('https://www.luxreal.com/popact');
   });
   if (release.source === 'official') {
     const updateDirectory = join(app.getPath('userData'), 'client-updates');

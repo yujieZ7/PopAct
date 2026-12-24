@@ -156,6 +156,21 @@ test('single local build archives its installer beside the sources without adver
   assert.deepEqual(await readdir(join(directory, 'updates')), [newer]);
 });
 
+test('a self-built installer is archived without replacing the official update manifest', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'studio-local-release-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  await writeFile(join(directory, filename), payload);
+  await prepareUpdate(directory, newer, 'win-x64');
+
+  const local = '0.1.0-local.20261222.1517';
+  const localFilename = 'PopAct-' + local + '-win-x64.exe';
+  await writeFile(join(directory, localFilename), payload);
+  await prepareUpdate(directory, local, 'win-x64');
+
+  assert.deepEqual(await readFile(join(directory, 'updates', local, localFilename)), payload);
+  assert.deepEqual(JSON.parse(await readFile(join(directory, 'updates/win-x64.json'), 'utf8')), metadata);
+});
+
 test('another edition cannot advance the public update channel', async t => {
   const requests = [];
   const client = await setup(t, async url => {

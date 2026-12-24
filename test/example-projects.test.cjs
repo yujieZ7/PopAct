@@ -9,19 +9,19 @@ const { Workspace } = require('../dist/node/runtime/workspace');
 test('the bundled examples open from the project list and are installed only once per profile', async t => {
   const directory = await mkdtemp(join(tmpdir(), 'popact-examples-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
-  async function launch() {
-    await installExampleProjects(directory);
+  async function launch(locale) {
+    await installExampleProjects(directory, locale);
     const workspace = new Workspace(directory, undefined, () => {});
     await workspace.init();
     return workspace;
   }
 
-  const workspace = await launch();
+  const workspace = await launch('zh-CN');
   assert.equal(await workspace.active(), null);
   const entries = (await workspace.listSummaries()).sort((a, b) => a.name.localeCompare(b.name, 'en'));
   assert.deepEqual(entries.map(project => project.name), [
-    'Game Controller – Exploded View',
-    'Retro Radio – Into the Woods'
+    '示例项目 · Game Controller – Exploded View',
+    '示例项目 · Retro Radio – Into the Woods'
   ]);
   const expectedResources = [14, 0];
   for (const [index, example] of entries.entries()) {

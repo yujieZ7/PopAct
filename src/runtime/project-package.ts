@@ -7,7 +7,7 @@ import { pipeline } from 'node:stream/promises';
 import { readZipEntry } from '../shared/zip-entry';
 import { openPromise, type Entry } from 'yauzl';
 import { ZipFile } from 'yazl';
-import type { StudioProject } from '../shared/project';
+import { maxProjectNameLength, type StudioProject } from '../shared/project';
 import { parseProject } from './project';
 import { assignEditorIds, saveProject } from './project-library';
 import { readProjectGlb, removeProjectGlbs, storeProjectGlb } from './project-resources';
@@ -55,7 +55,9 @@ export async function writeProjectPackage(project: StudioProject, projectFile: s
   }
 }
 
-export async function importProjectPackage(source: string, directory: string, projectId: string = randomUUID()) {
+export async function importProjectPackage(
+  source: string, directory: string, projectId: string = randomUUID(), namePrefix = ''
+) {
   const zip = await openPromise(source, { autoClose: false, strictFileNames: true });
   const path = join(directory, projectId + '.json');
   try {
@@ -86,7 +88,9 @@ export async function importProjectPackage(source: string, directory: string, pr
       if (inspected.resourceId !== resource.resourceId) throw new Error('Project model checksum mismatch.');
     }
     // Start a new local document. Only scene fields and their internal IDs travel with it.
-    const { name, boxes, modeling, island, savedViews, cinematography, assetResources, assetInstances } = scene;
+    const { boxes, modeling, island, savedViews, cinematography, assetResources, assetInstances } = scene;
+    const name = namePrefix + scene.name;
+    if (namePrefix && name.length > maxProjectNameLength) throw new Error('Project name is too long.');
     const project: StudioProject = { schemaVersion: 1, projectId, revision: 0, name, boxes, modeling, island,
       savedViews, cinematography, projectAspect: scene.projectAspect, assetResources, assetInstances };
     assignEditorIds(project);

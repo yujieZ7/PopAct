@@ -20,12 +20,18 @@ function packageRelease(official, feed) {
 
 const targets = { 'win-x64': 'exe', 'mac-arm64': 'dmg', 'mac-x64': 'dmg' };
 
+function isLocalRelease(version) {
+  return /^\d+\.\d+\.\d+-local\.\d{8}\.\d{4}$/.test(version);
+}
+
 function installerFilename(version, target) {
   const platform = target.replace(/^beta-/, '');
-  if (!Object.hasOwn(targets, platform) || !/^\d+\.\d+\.\d+(?:-\d{8}\.\d{4})?$/.test(version)) {
+  const local = isLocalRelease(version);
+  if (!Object.hasOwn(targets, platform) || (!local && !/^\d+\.\d+\.\d+(?:-\d{8}\.\d{4})?$/.test(version))) {
     throw new Error('Invalid release version or target');
   }
-  return 'PopAct-' + version.split('-')[0] + '-' + target + '.' + targets[platform];
+  const fileVersion = local ? version : version.split('-')[0];
+  return 'PopAct-' + fileVersion + '-' + target + '.' + targets[platform];
 }
 
 async function prepareUpdate(directory, version, target, publishManifest = true) {
@@ -47,7 +53,7 @@ async function prepareUpdate(directory, version, target, publishManifest = true)
     }
     if (!size) throw new Error('Empty installer');
     await rename(temporary, artifact);
-    if (publishManifest) {
+    if (publishManifest && !isLocalRelease(version)) {
       await writeFile(temporaryManifest, JSON.stringify({ edition: 'open-source', version, size, sha256: hash.digest('hex') }) + '\n');
       await rename(temporaryManifest, manifest);
     }

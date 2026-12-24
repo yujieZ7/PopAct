@@ -4,6 +4,7 @@ const { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlin
 const { tmpdir } = require('node:os');
 const { join, resolve } = require('node:path');
 const { test } = require('node:test');
+const { installerFilename } = require('../scripts/update-feed.cjs');
 
 test('local builds and packages use public sites and reject test endpoints', t => {
   const directory = mkdtempSync(join(tmpdir(), 'studio-endpoints-'));
@@ -71,7 +72,8 @@ test('a production build writes its desktop configuration and bundles outside de
   const stale = join(output, 'node/desktop/official-model-generation.js');
   mkdirSync(join(output, 'node/desktop'), { recursive: true });
   writeFileSync(stale, '');
-  const env = { ...process.env, STUDIO_PACKAGE_CHANNEL: 'prod', STUDIO_PACKAGE_BUILD_DIR: output };
+  const env = { ...process.env, STUDIO_PACKAGE_CHANNEL: 'prod', STUDIO_PACKAGE_BUILD_DIR: output,
+    STUDIO_PACKAGE_SOURCE: 'self-built', STUDIO_BUILD_ID: '20261222.1517' };
   const privateHosts = { ...publicHosts, modelImageStorageHosts: ['storage.example.test'] };
   env.STUDIO_ENDPOINTS_FILE = join(checkout, 'deployment.json');
   env.STUDIO_UPDATE_BASE_URL = 'https://updates.example.test/';
@@ -88,6 +90,12 @@ test('a production build writes its desktop configuration and bundles outside de
   assert.ok(!accepts('http://storage.example.test/reference.png'), 'The configured host still requires HTTPS');
   assert.ok(existsSync(join(output, 'node/desktop/main.js')));
   const release = require(join(output, 'node/desktop/release.json'));
+  const { version } = require('../package.json');
+  assert.equal(release.version, version + '-local.20261222.1517');
+  assert.equal(installerFilename(release.version, 'mac-arm64'), `PopAct-${release.version}-mac-arm64.dmg`);
+  assert.equal(installerFilename(release.version, 'mac-x64'), `PopAct-${release.version}-mac-x64.dmg`);
+  assert.equal(installerFilename(release.version, 'win-x64'), `PopAct-${release.version}-win-x64.exe`);
+  assert.equal(installerFilename(version + '-20261222.1517', 'mac-arm64'), `PopAct-${version}-mac-arm64.dmg`);
   assert.equal(release.source, 'self-built');
   assert.equal(release.updateBaseUrl, '');
   assert.ok(!existsSync(join(checkout, 'dist/node/desktop')));

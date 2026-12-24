@@ -8,6 +8,7 @@ import { Button } from './components/ui/button';
 import { Dialog, DialogContent, DialogIconClose, DialogTitle } from './components/ui/dialog';
 import { Empty } from './components/ui/empty';
 import { Spinner } from './components/ui/spinner';
+import { WindowToast } from './components/ui/toast';
 import { useLanguage } from './language';
 import { ViewportTooltip } from './viewport-controls/viewport-tooltip';
 import { cardTimeLabel, cardTimeRefreshDelay } from './card-time';
@@ -213,9 +214,8 @@ function Gallery({ projectId, exportingVideo, onClose, openVideoId, onVideoOpene
   const selectedVideoSrc = current && galleryVideoSource(current, projectId);
   const videoResolution = ({ resolution }: Pick<GalleryVideo, 'resolution'>) => resolution ? t('gallery.videoResolution', { resolution }) : '';
   return <>
-    {!open && failureNotice > 0 && <div role="alert" className="pointer-events-none fixed inset-x-0 top-16 z-50 flex justify-center">
-      <span className="rounded-lg bg-background px-3 py-2 text-sm text-destructive shadow-md">{t('gallery.failed')}</span>
-    </div>}
+    {!open && failureNotice > 0 && <WindowToast role="alert" className="bg-background text-destructive"
+      onClose={() => setFailureNotice(0)}>{t('gallery.failed')}</WindowToast>}
     {!onClose && <span ref={arrivals.anchor} className="relative inline-flex">
       <ViewportTooltip label={galleryLabel} delayMs={0}>
         <Button size="icon-sm" variant="ghost" className="relative" aria-label={t('render.gallery')}

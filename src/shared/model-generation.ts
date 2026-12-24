@@ -69,6 +69,7 @@ export type ModelStartResult = { status: 'quoted'; quote: ModelGenerationQuote }
 export type ModelPlacement = { taskId: string; localAssetId: string; projectId: string };
 export interface ModelAsset { localAssetId: string; name: string; type: 'glb' }
 export interface ModelApiOption {
+  default?: boolean;
   profileId?: string;
   name: string;
   provider: string;

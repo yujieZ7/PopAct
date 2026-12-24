@@ -1,4 +1,4 @@
-import { mediaRequest } from '../shared/media-generation';
+import { startMediaRequest } from '../shared/media-generation';
 import { StudioError } from './workspace-edit';
 import { isAbsolute } from 'node:path';
 import { z } from 'zod';
@@ -16,8 +16,8 @@ function tool<S extends z.ZodObject>(inputSchema: S, description: string, readOn
 }
 
 export const workbenchTools = {
-  list_media_generation_apis: tool(empty, 'List enabled image and video APIs and selected models.', true),
-  start_media_generation: tool(mediaRequest, 'Generate an image or video with an enabled API. The provider bills the configured API key.'),
+  list_media_generation_apis: tool(empty, 'List enabled image and video APIs. The default model of each kind is marked default=true.', true),
+  start_media_generation: tool(startMediaRequest, 'Generate an image or video from a text prompt using the saved default. Omit provider and model unless explicitly requested or confirmed by the user. If unavailable or incompatible, ask before switching. Pass the exact provider and model from list_media_generation_apis for an agreed override. The provider bills the configured API key. Reuse requestId on retries.'),
   get_media_generation: tool(z.strictObject({ requestId: z.uuid() }), 'Check a media generation and download its completed output.'),
   get_popact_status: tool(empty, 'Read desktop readiness and aggregate agent session counts without launching or focusing PopAct.', true),
   restore_project: tool(project.extend({ expectedRevision: revision, direction: z.enum(['undo', 'redo']) }), 'Undo or redo one entry in the active project history at the supplied revision.'),

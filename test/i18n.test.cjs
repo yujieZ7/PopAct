@@ -256,6 +256,8 @@ test('demo project titles and format labels translate independently of user name
   assert.equal(projectDisplayName(demo, translate), 'デスクトップスピーカー');
   assert.equal(projectDisplayName({ ...demo, projectId: 'custom' }, translate), demo.name);
   assert.equal(projectDisplayName({ ...demo, name: 'My speaker' }, translate), 'My speaker');
+  const renamed = { projectId: 'popact-example-retro-radio', name: 'My Retro Radio edit' };
+  assert.equal(projectDisplayName(renamed, translate), renamed.name);
   assert.equal(assetFormatLabel('Mesh', translate), 'メッシュ');
   assert.equal(assetFormatLabel('3DGS', translate), '3DGS');
   assert.equal(translate('api.editNamed', { name: '3D' }), '3Dを編集');

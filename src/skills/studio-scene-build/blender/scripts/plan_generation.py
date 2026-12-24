@@ -10,20 +10,23 @@ def asset_routes():
 
 
 def plan_generation(ready, apis, profile_id=None, model=None):
-    profiles = [
-        api for api in apis
-        if "image" in api["modes"] and api.get("profileId") and api.get("model")
-        and api.get("provider")
-        and (profile_id is None or api["profileId"] == profile_id)
-        and (model is None or api["model"] == model)
-    ]
-    profile = next(iter(profiles), None)
+    if profile_id is None and model is None:
+        # The configured default can be filtered out when its credentials are missing.
+        profile = next((api for api in apis if api.get("default")), None)
+    else:
+        profile = next((api for api in apis
+                        if (profile_id is None or api.get("profileId") == profile_id)
+                        and (model is None or api.get("model") == model)), None)
+    if profile and ("image" not in profile["modes"] or not profile.get("model") or
+                    not profile.get("provider") or
+                    (not profile.get("profileId") and profile["provider"] != "luxreal")):
+        profile = None
     plan = []
     for asset in ready:
         if profile is None:
-            plan.append({**asset, "route": "local"})
+            plan.append({**asset, "route": "ask" if apis or profile_id or model else "local"})
         else:
-            target = {key: profile[key] for key in ("profileId", "provider", "model")}
+            target = {key: profile[key] for key in ("profileId", "provider", "model") if profile.get(key)}
             plan.append({**asset, "route": "studio", "target": target})
     return plan
 

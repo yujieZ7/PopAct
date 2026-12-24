@@ -12,6 +12,7 @@ const itemLayout = 'flex items-center justify-between gap-4 px-3 py-2';
 interface SelectProps<T extends string> {
   id?: string;
   label: string;
+  placeholder?: string;
   value: T | null;
   items: readonly { label: string; value: T; description?: string; disabled?: boolean; separatorBefore?: boolean }[];
   onChange: (value: T) => void;
@@ -32,7 +33,7 @@ function SelectItemLabel({ children, description }: { children: ReactNode; descr
 }
 
 export function Select<T extends string>({
-  id, label, value, items, onChange, className, disabled, variant = 'outline', trigger, showTooltip, fitContent, side = 'bottom'
+  id, label, placeholder, value, items, onChange, className, disabled, variant = 'outline', trigger, showTooltip, fitContent, side = 'bottom'
 }: SelectProps<T>) {
   const field = variant === 'field';
   const triggerClassName = field
@@ -41,7 +42,7 @@ export function Select<T extends string>({
   const control = trigger
     ? <Primitive.Trigger id={id} aria-label={label} className={fitContent ? 'w-full' : undefined} render={trigger} /> :
     <Primitive.Trigger id={id} aria-label={label} className={triggerClassName}>
-      <Primitive.Value className={field ? 'min-w-0 truncate' : undefined} />
+      <Primitive.Value placeholder={placeholder} className={field ? 'min-w-0 truncate' : undefined} />
       <Primitive.Icon
         className={field ? cn(selectFieldIconClassName, 'inset-y-0 right-0 grid w-8 place-items-center') : undefined}
         aria-hidden="true"

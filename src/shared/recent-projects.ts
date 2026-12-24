@@ -6,3 +6,7 @@ export function recentProjects(projects: readonly ProjectSummary[], lastUsed: Re
     b.updatedAt - a.updatedAt || a.projectId.localeCompare(b.projectId)
   ).slice(0, 5);
 }
+
+export function homeRecentProjects(recent: readonly ProjectSummary[], columns: number) {
+  return recent.slice(0, Math.max(3, columns));
+}

@@ -44,7 +44,8 @@ const build = process.env.STUDIO_BUILD_ID ?? (
   now.getFullYear() + two(now.getMonth() + 1) + two(now.getDate()) + '.' + two(now.getHours()) + two(now.getMinutes())
 );
 if (!/^\d{8}\.\d{4}$/.test(build)) throw new Error('Expected STUDIO_BUILD_ID in YYYYMMDD.HHmm format');
-const version = require('../package.json').version + '-' + build;
+const local = process.env.STUDIO_PACKAGE_SOURCE === 'self-built';
+const version = require('../package.json').version + '-' + (local ? 'local.' : '') + build;
 writeFileSync(join(nodeOutput, 'desktop/release.json'), JSON.stringify({ version, source: 'self-built', updateBaseUrl: '' }));
 if (process.platform === 'darwin') {
   execFileSync('xcrun', ['clang', '-arch', 'arm64', '-arch', 'x86_64',

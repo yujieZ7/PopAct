@@ -13,7 +13,8 @@ import { SidebarInset } from './components/ui/sidebar';
 import { useLanguage } from './language';
 import { useCardSelection, WorkspaceBatchActions } from './workspace-batch-actions';
 import { WorkspaceDeleteDialog } from './workspace-delete-dialog';
-import { WorkspaceSearch } from './workspace-search';
+import { WorkspacePageHeader, WorkspaceTabs } from './workspace-page-header';
+import { TabsRoot, TabsPanel } from './components/ui/tabs';
 import { useCardClock } from './use-card-clock';
 
 type Card = { key: string; time: number } & ({ kind: 'asset'; asset: LibraryAsset } | { kind: 'task'; task: GeneratingAsset });
@@ -133,47 +134,57 @@ export default function AssetsPage() {
   }
 
   const uploadHint = t('assets.uploadHint', { limit: maxAssetMiB });
+  const batchActions = <WorkspaceBatchActions selection={selection} variant="ghost"
+    visibleIds={matches.flatMap(card => card.kind === 'asset' ? [card.asset.id] : [])}
+    selectedCount={selectedAssets.length} countLabel={t('assets.selectedCount', { count: selectedAssets.length })}
+    disabled={loading || loadFailed || importing} hasItems={!!localAssets.length}
+    onDelete={trigger => setDeleteTarget({ assets: selectedAssets, trigger })} />;
+  const uploadAction = !selectedIds && <Tooltip.Provider><Tooltip.Root>
+    <Tooltip.Trigger render={<Button className="shrink-0" disabled={loading || loadFailed || importing} />} onClick={() => chooseFile()}>
+      <PlusIcon />{t('assets.uploadModel')}
+    </Tooltip.Trigger>
+    <Tooltip.Portal><Tooltip.Positioner sideOffset={5} className="z-50"><Tooltip.Popup className="rounded-md bg-foreground px-3 py-2 text-xs text-background">{uploadHint}</Tooltip.Popup></Tooltip.Positioner></Tooltip.Portal>
+  </Tooltip.Root></Tooltip.Provider>;
+
   return <SidebarInset className="workspace-page workspace-list-page block">
-    <h1 className="font-heading text-2xl font-bold tracking-tight">{t('navigation.assets')}</h1>
-    <div className="sticky top-0 z-10 -mx-1 mt-7 mb-3 flex items-center gap-2 overflow-x-auto bg-background p-1 whitespace-nowrap">
-      <WorkspaceSearch label={t('assets.search')} value={search} onChange={setSearch} />
-      <WorkspaceBatchActions selection={selection} visibleIds={matches.flatMap(card => card.kind === 'asset' ? [card.asset.id] : [])}
-        selectedCount={selectedAssets.length} countLabel={t('assets.selectedCount', { count: selectedAssets.length })}
-        disabled={loading || loadFailed || importing} hasItems={!!localAssets.length}
-        onDelete={trigger => setDeleteTarget({ assets: selectedAssets, trigger })} />
-      {!selectedIds && <Tooltip.Provider><Tooltip.Root>
-        <Tooltip.Trigger render={<Button className="shrink-0" disabled={loading || loadFailed || importing} />} onClick={() => chooseFile()}>
-          <PlusIcon />{t('assets.uploadModel')}
-        </Tooltip.Trigger>
-        <Tooltip.Portal><Tooltip.Positioner sideOffset={5} className="z-50"><Tooltip.Popup className="rounded-md bg-foreground px-3 py-2 text-xs text-background">{uploadHint}</Tooltip.Popup></Tooltip.Positioner></Tooltip.Portal>
-      </Tooltip.Root></Tooltip.Provider>}
+    <TabsRoot value={format} onValueChange={value => {
+      const next = formats.find(option => option === value);
+      if (next) setFormat(next);
+    }}>
+      <WorkspacePageHeader title={t('navigation.assets')} description={t('assets.libraryDescription')}
+        actions={uploadAction} listActions={batchActions}
+        search={{ label: t('assets.search'), value: search, onChange: setSearch }}>
+        <WorkspaceTabs label={t('assets.format')} options={formats.map(option => ({
+          value: option, label: option === 'assets.all' ? t(option) : assetFormatLabel(option, t)
+        }))} />
+      </WorkspacePageHeader>
       <input hidden type="file" ref={fileInput} accept={acceptedFiles} onChange={event => {
         void importFile(event.target.files?.[0]);
         event.target.value = '';
       }} />
-    </div>
-    <div role="group" aria-label={t('assets.format')} className="mb-6 flex flex-wrap gap-2">
-      {formats.map(option =>
-        <Button key={option} size="sm" variant={option === format ? 'default' : 'outline'}
-          aria-pressed={option === format} onClick={() => setFormat(option)}>{option === 'assets.all' ? t(option) : assetFormatLabel(option, t)}</Button>)}
-    </div>
-    {status && <p role="status" className="mb-3 text-sm">{t(status, { limit: maxAssetMiB })}</p>}
-    {generation?.failed && <div role="status" className="mb-3 flex items-center gap-2 text-sm">
-      {t('assets.taskListFailed')}<Button variant="outline" size="sm" onClick={() => setReload(value => value + 1)}>{t('common.retry')}</Button>
-    </div>}
-    {loading || (!loadFailed && !cards.length && !generation) ? <p role="status">{t('assets.loading')}</p>
-      : loadFailed ? <Empty title={t('assets.libraryLoadFailed')}><Button onClick={() => setReload(value => value + 1)}>{t('common.retry')}</Button></Empty>
-      : matches.length ? <ul className="workspace-card-grid">
-        {matches.map(card => card.kind === 'task'
-          ? <GeneratingAssetCard key={card.key} task={card.task} onHide={() => hideTask(card.task.id)} />
-          : <AssetCard key={card.key} asset={card.asset} now={now}
-            selected={selectedIds?.has(card.asset.id)} onToggle={selection.toggleCard}
-            onRelink={() => chooseFile(card.asset)} onDelete={() => void deleteAsset(card.asset.id)} />)}
-      </ul> : <Empty title={t(query ? 'assets.noResults' : emptyTitles[format])}>
-        {scenePreset && !query && <p className="text-sm text-muted-foreground">{t(format === 'Light' ? 'assets.saveLightHint' : 'assets.saveStudioModelHint', {
-          action: t('assets.saveSelection')
-        })}</p>}
-      </Empty>}
+      <TabsPanel value={format}>
+        {status && <p role="status" className="mb-3 text-sm">{t(status, { limit: maxAssetMiB })}</p>}
+        {generation?.failed && <div role="status" className="mb-3 flex items-center gap-2 text-sm">
+          {t('assets.taskListFailed')}<Button variant="outline" size="sm" onClick={() => setReload(value => value + 1)}>{t('common.retry')}</Button>
+        </div>}
+        {loading || (!loadFailed && !cards.length && !generation) ? <p role="status">{t('assets.loading')}</p>
+          : loadFailed ? <Empty title={t('assets.libraryLoadFailed')}><Button onClick={() => setReload(value => value + 1)}>{t('common.retry')}</Button></Empty>
+          : matches.length ? <ul className="workspace-card-grid">
+            {matches.map(card => card.kind === 'task'
+              ? <GeneratingAssetCard key={card.key} task={card.task} onHide={() => hideTask(card.task.id)} />
+              : <AssetCard key={card.key} asset={card.asset} now={now}
+                selected={selectedIds?.has(card.asset.id)} onToggle={selection.toggleCard}
+                onRelink={() => chooseFile(card.asset)} onDelete={() => void deleteAsset(card.asset.id)} />)}
+          </ul> : <Empty title={t(query ? 'assets.noResults' : emptyTitles[format])}>
+            {format === 'assets.all' && !query && <p className="text-sm text-muted-foreground">{t('assets.emptyLocalHint', {
+              upload: t('assets.uploadModel'), save: t('assets.saveSelection')
+            })}</p>}
+            {scenePreset && !query && <p className="text-sm text-muted-foreground">{t(format === 'Light' ? 'assets.saveLightHint' : 'assets.saveStudioModelHint', {
+              action: t('assets.saveSelection')
+            })}</p>}
+          </Empty>}
+      </TabsPanel>
+    </TabsRoot>
     {deleteTarget && <WorkspaceDeleteDialog items={deleteTarget.assets} trigger={deleteTarget.trigger}
       title={t('assets.delete')} confirmOne="assets.confirmDelete" confirmMany="assets.confirmDeleteSelected"
       errorLabel={t('assets.catalogSaveFailed')} onDelete={changeStoredAsset}
